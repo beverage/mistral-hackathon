@@ -175,3 +175,53 @@ Median, with minimum and maximum in brackets.
   installed on the host. The smoke tests against the running stack were run instead.
 - No forecast was compared with what happened. The query above forecasts 8 to 9 October, inside the
   development period, so that comparison is allowed whenever it is wanted.
+
+## M2. Mistral Large 4 decides (Thursday 3 December 2026)
+
+Done-test met: `uv run python -m hack.agent` returns a valid proposal for a forecast of Kaub water level.
+The "Alex decides" on the backtest's call budget is not triggered: the median model call is 2 to 6 seconds,
+not over 30.
+
+### Timings
+
+One agent run is two model calls with a forecast between them: the model asks for the forecast, then submits a
+proposal. Five runs per reasoning effort, each for a different morning (4 to 8 October 2026, 05:00 local), all
+15 valid at the first submission. Seconds; median with the maximum in brackets.
+
+| Reasoning effort | Whole run | First call (asks for forecast) | Second call (proposal) | Tokens per run, in / out |
+| --- | --- | --- | --- | --- |
+| high (the model's default) | 19.3 (32.0) | 2.5 | 13.0 (29.2) | 2,193 / 2,012 |
+| medium | 6.9 (8.7) | 1.6 | 4.7 (6.7) | 2,058 / 830 |
+| low | 4.2 (6.9) | 1.0 | 2.2 (4.2) | 1,962 / 522 |
+
+The forecast inside each run (4,096 readings of history, usually 48 hours ahead) took about 0.6 s.
+
+Arithmetic for the backtest, one run after another: 500 agent decisions take about 35 minutes and 1.2 million
+tokens at low effort, about 2 hours 40 minutes and 2.1 million tokens at high.
+
+Spent this evening: 77 model calls, about 89,000 input and 38,000 output tokens. The price per token was not
+looked up.
+
+### Surprises
+
+1. **The model ID holds.** The API lists `mistral-large-4` with aliases `mistral-large-4-0` and
+   `mistral-large-latest`, a context of 1,048,576 tokens, tools and reasoning. So `-latest` does point at Large 4
+   today. The code still pins `mistral-large-4`.
+2. **The SDK is at 3.11 and its import changed.** `from mistralai.client import Mistral`, not
+   `from mistralai import Mistral` as older pages show. Mistral's reasoning page says reasoning needs version 2
+   or later.
+3. **`reasoning_effort` exists and is the lever.** Large 4 accepts `low`, `medium` and `high`, and uses `high`
+   when none is sent (Mistral's reasoning page). Low cuts a run from 19 s to 4 s and the output tokens to a
+   quarter. In the second round all three efforts proposed the same action on each of the five mornings.
+4. **No 218-second call.** The longest of 77 calls was 29.2 s, at high effort; the longest at low was 4.2 s.
+5. **The same input does not always get the same answer.** For 4 October, the first round gave `load_today` at
+   high and medium effort and `wait_1_day` at low; the second round gave `wait_1_day` at all three. The backtest
+   must cache responses, and one run is one sample. Temperature and `random_seed` were not tried.
+6. **The proposal check earned its place.** In the first round, 9 of 15 runs had their first proposal rejected
+   and resubmitted, each costing a third call. The one rejection inspected had cited the last reading as a
+   "median" forecast figure. Giving the schema an `observed` label for the last reading took rejections to
+   0 of 15 in the second round, which is the one in the table.
+7. **The SDK does not retry unless told to**, so one call is one HTTP request. The timeout is per call
+   (`timeout_ms`), set to 120 s. A timeout or refusal fails the run with the error in the result.
+8. **`tool_choice="any"` with `parallel_tool_calls=False`** makes every turn exactly one tool call, which keeps
+   the loop to a few lines. The loop stops after six model calls.

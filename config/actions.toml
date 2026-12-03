@@ -1,0 +1,22 @@
+# Flow-test catalogue. Three placeholder actions that prove the loop end to end.
+# Everything specific to an idea belongs in this file: the task the agent is
+# given and the actions it may propose. No costs here yet; the surcharge bands
+# come from Alex's notes (HANDOFF.md, section 7) and are not written from memory.
+
+task = """
+A barge is due to load on the Rhine. Its draught, and so the cargo it can carry, is limited by the water level \
+at Kaub. The level series is in centimetres above the gauge zero, one reading every 15 minutes. Decide whether \
+to load today or to postpone.
+"""
+
+[[action]]
+id = "load_today"
+description = "Load today at the current water level."
+
+[[action]]
+id = "wait_1_day"
+description = "Postpone loading by one day."
+
+[[action]]
+id = "wait_2_days"
+description = "Postpone loading by two days."

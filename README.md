@@ -87,6 +87,25 @@ It returns one row per future step: median, 10% and 90% quantiles, and the 1% an
 accepts at most 8,192 readings of history and 256 steps ahead. `uv run python scripts/time_forecast.py` times it
 across context lengths and horizons; results are in `docs/timings.md`.
 
+## Agent loop
+
+Mistral Large 4 reads a forecast and proposes one action from `config/actions.toml`. It needs `MISTRAL_API_KEY`
+in the environment (`uv run --env-file .env ...` reads it from `.env`).
+
+```bash
+uv run python -m hack.agent
+uv run python -m hack.agent --runs 5 --effort low
+```
+
+- The model has two tools. `get_forecast` returns the forecast for the series and time the run was started
+  with; the model can change neither. `submit_proposal` hands back an action id, a reason and the figures it
+  relied on.
+- A proposal is accepted only if the action is in the catalogue and every figure is one the model was shown.
+  Otherwise the model is told why and may try again, up to six model calls.
+- Nothing here approves or executes. The output is a proposal and what each step took.
+- `--effort` is Large 4's reasoning effort: `low`, `medium` or `high` (its default). Low takes about 4 s a run,
+  high about 19 s.
+
 ## Upstream repos
 
 | Repo | Pinned commit |

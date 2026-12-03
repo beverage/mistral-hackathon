@@ -39,6 +39,17 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - Upstream's three examples and its smoke tests pass against the running stack.
 - All of this is plumbing for any series with a name, a time and a value. No decision logic, no costs, no UI.
 
+**M2. Mistral Large 4 decides** (3 December, 23:45)
+
+- `hack/forecast.py`: fetches a forecast and the last reading through `sql/forecast.sql`.
+- `hack/agent.py`: the loop. Two tools (`get_forecast`, `submit_proposal`), a check that every cited figure is
+  one the model was shown, per-call timeout, timings and token counts in the result. 260 lines.
+- `config/actions.toml`: the task text and three placeholder actions (`load_today`, `wait_1_day`,
+  `wait_2_days`) for the flow test. **This is the one file that touches the leading idea.** It has no costs and
+  no surcharge bands. If prior work is ruled out, it is the first thing to delete.
+- Dependency added: `mistralai` 3.11.
+- 77 calls to Mistral Large 4 for testing and timing.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:
@@ -51,6 +62,9 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
    files with timestamps converted to UTC and nothing after 15 October 2026.
 5. Forecast: `sql/forecast.sql` is short; the pattern is `aiForecast(history, horizon)` inside a subquery,
    then `ARRAY JOIN`, so the model is called once.
+
+6. Agent: a system prompt with the catalogue, `tool_choice="any"`, `parallel_tool_calls=False`, a loop of at
+   most six calls, and a check of the proposal against the figures returned. `reasoning_effort="low"`.
 
 The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
 covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside

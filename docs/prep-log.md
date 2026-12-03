@@ -50,6 +50,21 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - Dependency added: `mistralai` 3.11.
 - 77 calls to Mistral Large 4 for testing and timing.
 
+## Friday 4 December 2026
+
+**M3. MCP server with an approval gate** (00:20)
+
+- `sql/proposals.sql`, `hack/store.py`: tables `forecasts`, `proposals`, `decisions`, `action_log`, and the gate.
+- `hack/tools.py`: the three functions a model can call. `hack/server.py` exposes them over MCP on
+  `127.0.0.1:8765`; `hack/agent.py` now uses the same functions, and its second tool is called
+  `propose_action` (it was `submit_proposal` in M2).
+- `hack/decide.py`: the person's command to approve or reject. `hack/clickhouse.py`, `hack/catalogue.py`: small
+  helpers split out of the M2 code.
+- `tests/test_gate.py`: 14 tests. Dependencies added: `mcp` 2.3, and `pytest` for development.
+- Two proposals are waiting in the `hack` database, both from testing: one sent by Claude through an MCP client
+  and one from a Mistral run. Nobody has decided either.
+- Generic except for what `config/actions.toml` already held. No decision logic was added.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:
@@ -65,6 +80,9 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
 
 6. Agent: a system prompt with the catalogue, `tool_choice="any"`, `parallel_tool_calls=False`, a loop of at
    most six calls, and a check of the proposal against the figures returned. `reasoning_effort="low"`.
+
+7. Gate: four append-only tables; execution is an `INSERT ... SELECT` that reads the decisions table and counts
+   rows (one approval, no rejection, no earlier run); approval is a command that needs a terminal.
 
 The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
 covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside

@@ -1,0 +1,80 @@
+"""Everything a model can call: three functions. None of them approves,
+rejects or executes; that is a person's job (hack/decide.py).
+
+The MCP server (hack/server.py) and the Mistral loop (hack/agent.py) both wrap
+these, so there is one implementation of each tool.
+"""
+from datetime import datetime
+
+from hack import catalogue, store
+from hack.forecast import QUANTILES, fetch_forecast, last_reading
+
+STEP_S = 900  # seconds between readings
+EVERY_HOURS = 6  # a model sees one forecast row per this many hours
+MAX_HORIZON_HOURS = 64  # the model service forecasts at most 256 steps
+
+
+def get_forecast(series: str, horizon_hours: int, asof: datetime) -> dict:
+    """Quantile forecast from `asof` on, plus the last reading. What is returned
+    is stored, so a later proposal can be checked against it."""
+    if not isinstance(horizon_hours, int) or not EVERY_HOURS <= horizon_hours <= MAX_HORIZON_HOURS:
+        return {"error": f"horizon_hours must be an integer from {EVERY_HOURS} to {MAX_HORIZON_HOURS}"}
+    try:
+        latest = last_reading(series, asof)
+    except LookupError as error:
+        return {"error": str(error)}
+    horizon = horizon_hours * 3600 // STEP_S
+    per_row = EVERY_HOURS * 3600 // STEP_S
+    steps = fetch_forecast(series, asof, horizon, step_s=STEP_S)
+    shown = {
+        "last_reading": latest,
+        "forecast": [{k: v for k, v in row.items() if k != "step"}
+                     for row in steps if row["step"] % per_row == 0 or row["step"] == horizon],
+    }
+    forecast_id = store.save_forecast(series, f"{asof:%Y-%m-%d %H:%M:%S}", horizon, shown)
+    return {"forecast_id": forecast_id, "series": series, **shown}
+
+
+def figure_problems(figures, shown: dict) -> list[str]:
+    """Why the cited figures are not acceptable. Every figure must be one the model was shown."""
+    if not isinstance(figures, list) or not figures:
+        return ["forecast_figures needs at least one figure"]
+    seen = {(shown["last_reading"]["ts"], "observed"): shown["last_reading"]["value"]}
+    for row in shown["forecast"]:
+        seen.update({(row["ts"], q): row[q] for q in QUANTILES})
+    problems = []
+    for figure in figures:
+        key = (figure.get("ts"), figure.get("quantile")) if isinstance(figure, dict) else None
+        if key not in seen:
+            problems.append(f"{figure} is not a row and quantile that get_forecast returned")
+        elif not isinstance(figure.get("value"), (int, float)) or abs(figure["value"] - seen[key]) > 0.05:
+            problems.append(f"{figure}: get_forecast returned {seen[key]}")
+    return problems
+
+
+def propose_action(forecast_id: str, action_id: str, reason: str, forecast_figures: list,
+                   proposed_by: str, trace_id: str = "") -> dict:
+    """Store one proposal as pending, if it is well formed. It changes nothing else."""
+    forecast = store.get_forecast(forecast_id)
+    if forecast is None:
+        return {"error": "invalid proposal", "problems": [f"no forecast {forecast_id}: call get_forecast first"]}
+    problems = []
+    if action_id not in catalogue.actions():
+        problems.append(f"action_id must be one of {list(catalogue.actions())}")
+    if not str(reason or "").strip():
+        problems.append("reason is empty")
+    problems += figure_problems(forecast_figures, forecast["shown"])
+    if problems:
+        return {"error": "invalid proposal", "problems": problems}
+    proposal_id = store.propose(forecast_id, forecast["series"], forecast["asof"], action_id, reason.strip(),
+                                forecast_figures, proposed_by, trace_id)
+    return {"proposal_id": proposal_id, "status": "pending",
+            "note": "Stored. A person must approve or reject it; nothing happens until then."}
+
+
+def get_proposal(proposal_id: str) -> dict:
+    """A proposal with its status: pending, approved, rejected or executed."""
+    try:
+        return store.get_proposal(proposal_id)
+    except LookupError as error:
+        return {"error": str(error)}

@@ -3,11 +3,11 @@
     uv run python -m hack.agent
     uv run python -m hack.agent --runs 5 --effort low
 
-The model has two tools. get_forecast returns Timestral's forecast for the
-series and the time this run was started with; the model can change neither,
-so it cannot look past `asof`. submit_proposal hands back one action id from
-config/actions.toml, a reason and the forecast figures it relied on. Nothing
-here approves or executes anything.
+The model has two of the tools in hack/tools.py. get_forecast returns
+Timestral's forecast for the series and the time this run was started with;
+the model can change neither, so it cannot look past `asof`. propose_action
+stores one action id from config/actions.toml, a reason and the figures it
+relied on, as a pending proposal. A person then decides: `python -m hack.decide`.
 
 Needs MISTRAL_API_KEY in the environment.
 """
@@ -17,15 +17,12 @@ import os
 import statistics
 import sys
 import time
-import tomllib
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from mistralai.client import Mistral
 
-from hack.forecast import QUANTILES, fetch_forecast, last_reading
-
-ROOT = Path(__file__).resolve().parent.parent
+from hack import catalogue, store, tools
+from hack.forecast import QUANTILES, last_reading
 
 # Pinned. mistral-large-latest is an alias and will move to the next model.
 MODEL = "mistral-large-4"
@@ -33,9 +30,6 @@ EFFORTS = ("low", "medium", "high")  # what Large 4 accepts; it uses high when n
 
 CALL_TIMEOUT_MS = 120_000  # one HTTP request to Mistral; the SDK does not retry unless told to
 MAX_TURNS = 6
-STEP_S = 900  # seconds between readings
-EVERY_HOURS = 6  # the model sees one forecast row per this many hours
-MAX_HORIZON_HOURS = 64  # the model service forecasts at most 256 steps
 
 SYSTEM_PROMPT = """\
 You advise on one operational decision. You never act: you propose one action, and a person approves or rejects it.
@@ -48,17 +42,13 @@ Actions you may propose. Choose exactly one id:
 
 How to work:
 1. Call get_forecast once to see the quantile forecast.
-2. Call submit_proposal with one action id, a short reason, and the forecast figures you relied on.
+2. Call propose_action with the forecast_id, one action id, a short reason, and the figures you relied on.
 
 Quote figures exactly as get_forecast returned them. Never invent a figure.
 """
 
 
-def load_config() -> dict:
-    return tomllib.loads((ROOT / "config" / "actions.toml").read_text())
-
-
-def tool_definitions(action_ids: list[str]) -> list[dict]:
+def tool_definitions() -> list[dict]:
     return [
         {
             "type": "function",
@@ -66,15 +56,15 @@ def tool_definitions(action_ids: list[str]) -> list[dict]:
                 "name": "get_forecast",
                 "description": (
                     "Quantile forecast of the series from now on, one row every "
-                    f"{EVERY_HOURS} hours: median, q10, q90, q01, q99. Times are UTC."
+                    f"{tools.EVERY_HOURS} hours: median, q10, q90, q01, q99. Times are UTC."
                 ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "horizon_hours": {
                             "type": "integer",
-                            "minimum": EVERY_HOURS,
-                            "maximum": MAX_HORIZON_HOURS,
+                            "minimum": tools.EVERY_HOURS,
+                            "maximum": tools.MAX_HORIZON_HOURS,
                             "description": "How far ahead to forecast, in hours.",
                         }
                     },
@@ -85,12 +75,13 @@ def tool_definitions(action_ids: list[str]) -> list[dict]:
         {
             "type": "function",
             "function": {
-                "name": "submit_proposal",
+                "name": "propose_action",
                 "description": "Propose one action for a person to approve or reject. Call once, after get_forecast.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "action_id": {"type": "string", "enum": action_ids},
+                        "forecast_id": {"type": "string", "description": "As returned by get_forecast."},
+                        "action_id": {"type": "string", "enum": list(catalogue.actions())},
                         "reason": {"type": "string", "description": "Two or three sentences."},
                         "forecast_figures": {
                             "type": "array",
@@ -111,44 +102,19 @@ def tool_definitions(action_ids: list[str]) -> list[dict]:
                             },
                         },
                     },
-                    "required": ["action_id", "reason", "forecast_figures"],
+                    "required": ["forecast_id", "action_id", "reason", "forecast_figures"],
                 },
             },
         },
     ]
 
 
-def check_proposal(args: dict, action_ids: list[str], seen: dict) -> list[str]:
-    """Why a proposal is not acceptable. An empty list means it is valid."""
-    if not seen:
-        return ["call get_forecast before submit_proposal"]
-    problems = []
-    if args.get("action_id") not in action_ids:
-        problems.append(f"action_id must be one of {action_ids}")
-    if not str(args.get("reason", "")).strip():
-        problems.append("reason is empty")
-    figures = args.get("forecast_figures")
-    if not isinstance(figures, list) or not figures:
-        problems.append("forecast_figures needs at least one figure")
-        return problems
-    for figure in figures:
-        key = (figure.get("ts"), figure.get("quantile")) if isinstance(figure, dict) else None
-        if key not in seen:
-            problems.append(f"{figure} is not a row and quantile that get_forecast returned")
-        elif not isinstance(figure.get("value"), (int, float)) or abs(figure["value"] - seen[key]) > 0.05:
-            problems.append(f"{figure}: get_forecast returned {seen[key]}")
-    return problems
-
-
 def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None = None) -> dict:
-    """One agent run. Returns the proposal (or an error), with what each step took."""
-    config = load_config()
-    action_ids = [action["id"] for action in config["action"]]
-    actions = "\n".join(f"- {action['id']}: {action['description']}" for action in config["action"])
+    """One agent run. Returns the id of the pending proposal (or an error), with what each step took."""
+    actions = "\n".join(f"- {action_id}: {description}" for action_id, description in catalogue.actions().items())
     latest = last_reading(series, asof)
-
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT.format(task=config["task"].strip(), actions=actions)},
+        {"role": "system", "content": SYSTEM_PROMPT.format(task=catalogue.task(), actions=actions)},
         {
             "role": "user",
             "content": f"Series {series}. It is {asof:%Y-%m-%d %H:%M} UTC. "
@@ -156,8 +122,7 @@ def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None =
         },
     ]
     result = {"series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "model": MODEL, "effort": effort or "default",
-              "proposal": None, "error": None, "rejected": [], "calls": [], "forecast_s": 0.0}
-    seen: dict = {}  # (ts, quantile) -> value, for every figure the model was shown
+              "proposal_id": None, "proposal": None, "error": None, "invalid": [], "calls": [], "forecast_s": 0.0}
     started = time.monotonic()
 
     for _ in range(MAX_TURNS):
@@ -166,7 +131,7 @@ def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None =
             response = client.chat.complete(
                 model=MODEL,
                 messages=messages,
-                tools=tool_definitions(action_ids),
+                tools=tool_definitions(),
                 tool_choice="any",  # every turn must be a tool call
                 parallel_tool_calls=False,
                 timeout_ms=CALL_TIMEOUT_MS,
@@ -192,27 +157,16 @@ def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None =
         args = json.loads(arguments) if isinstance(arguments, str) else arguments
 
         if tool_call.function.name == "get_forecast":
-            hours = args.get("horizon_hours")
-            if not isinstance(hours, int) or not EVERY_HOURS <= hours <= MAX_HORIZON_HOURS:
-                output = {"error": f"horizon_hours must be an integer from {EVERY_HOURS} to {MAX_HORIZON_HOURS}"}
-            else:
-                forecast_started = time.monotonic()
-                rows = fetch_forecast(series, asof, horizon=hours * 3600 // STEP_S, step_s=STEP_S)
-                result["forecast_s"] += round(time.monotonic() - forecast_started, 2)
-                per_row = EVERY_HOURS * 3600 // STEP_S
-                shown = [row for row in rows if row["step"] % per_row == 0 or row["step"] == len(rows)]
-                seen[(latest["ts"], "observed")] = latest["value"]
-                for row in shown:
-                    seen.update({(row["ts"], q): row[q] for q in QUANTILES})
-                output = {"series": series, "last_reading": latest,
-                          "forecast": [{k: v for k, v in row.items() if k != "step"} for row in shown]}
-        elif tool_call.function.name == "submit_proposal":
-            problems = check_proposal(args, action_ids, seen)
-            if not problems:
-                result["proposal"] = args
+            forecast_started = time.monotonic()
+            output = tools.get_forecast(series, args.get("horizon_hours"), asof)
+            result["forecast_s"] += round(time.monotonic() - forecast_started, 2)
+        elif tool_call.function.name == "propose_action":
+            output = tools.propose_action(args.get("forecast_id"), args.get("action_id"), args.get("reason"),
+                                          args.get("forecast_figures"), proposed_by=MODEL)
+            if "proposal_id" in output:
+                result["proposal_id"], result["proposal"] = output["proposal_id"], args
                 break
-            result["rejected"].append(problems)  # the model sees why and may try again
-            output = {"error": "proposal rejected", "problems": problems}
+            result["invalid"].append(output["problems"])  # the model sees why and may try again
         else:
             output = {"error": f"unknown tool {tool_call.function.name}"}
 
@@ -238,6 +192,7 @@ def main() -> int:
         return 2
     client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
     asof = datetime.fromisoformat(args.asof)
+    store.init()
 
     results = []
     for run in range(args.runs):
@@ -245,14 +200,15 @@ def main() -> int:
         results.append(result)
         print(json.dumps(result, indent=2))
 
-    good = [r for r in results if r["proposal"]]
+    good = [r for r in results if r["proposal_id"]]
     call_times = [call["seconds"] for r in results for call in r["calls"]]
-    print(f"\n{len(good)} of {len(results)} runs gave a valid proposal, effort {args.effort or 'default'}")
+    print(f"\n{len(good)} of {len(results)} runs stored a pending proposal, effort {args.effort or 'default'}")
     if call_times:
         print(f"model call: median {statistics.median(call_times):.2f} s, max {max(call_times):.2f} s, n {len(call_times)}")
     if good:
         totals = [r["total_s"] for r in good]
         print(f"whole run:  median {statistics.median(totals):.2f} s, max {max(totals):.2f} s")
+        print("decide with: uv run python -m hack.decide")
     return 0 if len(good) == len(results) else 1
 
 

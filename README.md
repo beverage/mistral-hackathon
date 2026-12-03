@@ -11,7 +11,7 @@ proves the loop on one laptop so that Saturday's work is the idea, not the setup
 - Docker memory set to 16 GB. The forecast stack alone wants about 8 GB.
 - `git`, `uv`, `curl`, `openssl`.
 - These ports free on loopback: 3000, 3030, 3080, 3081, 5432, 5433, 6379, 7700, 8000, 8001, 8091, 8123, 8125,
-  9000, 9090, 9091, 27017.
+  8765, 9000, 9090, 9091, 27017.
 
 ## Bring everything up
 
@@ -44,6 +44,7 @@ loopback only.
 | LibreChat | `http://localhost:3080` | Agentic Data Stack |
 | LibreChat admin panel | `http://localhost:3081` | Agentic Data Stack |
 | The stack's own ClickHouse (Langfuse's data) | `http://127.0.0.1:8123` | Agentic Data Stack |
+| Our MCP server, when started | `http://127.0.0.1:8765/mcp` | `hack/server.py` |
 
 There are two ClickHouse servers. The forecast functions (`aiForecast` and friends) exist only in the one on 8125.
 
@@ -98,13 +99,47 @@ uv run python -m hack.agent --runs 5 --effort low
 ```
 
 - The model has two tools. `get_forecast` returns the forecast for the series and time the run was started
-  with; the model can change neither. `submit_proposal` hands back an action id, a reason and the figures it
-  relied on.
-- A proposal is accepted only if the action is in the catalogue and every figure is one the model was shown.
+  with; the model can change neither. `propose_action` stores an action id, a reason and the figures it relied
+  on as a pending proposal.
+- A proposal is stored only if the action is in the catalogue and every figure is one the model was shown.
   Otherwise the model is told why and may try again, up to six model calls.
-- Nothing here approves or executes. The output is a proposal and what each step took.
 - `--effort` is Large 4's reasoning effort: `low`, `medium` or `high` (its default). Low takes about 4 s a run,
   high about 19 s.
+
+## Proposals and the approval gate
+
+A model can propose. Only a person can approve, and only an approved proposal runs, as a dry run.
+
+```bash
+uv run python -m hack.decide
+uv run python -m hack.decide p-1a2b3c4d approve
+uv run python -m hack.decide p-1a2b3c4d reject --note "too uncertain"
+```
+
+The first form lists pending proposals; with an id alone it shows one. Approving records who (`--by`, default
+your login name) and when, then writes the dry run to the action log. Nothing leaves this machine.
+
+| Piece | File | What it may do |
+| --- | --- | --- |
+| The model's tools | `hack/tools.py` | `get_forecast`, `propose_action`, `get_proposal`. Nothing else. |
+| MCP server | `hack/server.py` | The same three tools over MCP: `uv run python -m hack.server` |
+| The person's command | `hack/decide.py` | Approve or reject. Refuses when not run from a terminal. |
+| Tables and the gate | `hack/store.py`, `sql/proposals.sql` | `forecasts`, `proposals`, `decisions`, `action_log` in database `hack` |
+
+- **The gate** is one SQL statement in `hack/store.py`: the action-log row is inserted by a `SELECT` that reads
+  the `decisions` table. With no recorded approval it selects nothing.
+- **Status is derived, not stored.** A proposal is `pending` until `decisions` has a row for it, then `approved`
+  or `rejected`, and `executed` once `action_log` has its dry run. All four tables are append-only.
+- **What the terminal check is not:** authentication. Anyone with a shell on this laptop can decide, and `--by`
+  is whatever they type. It stops a script or a tool call from deciding in passing.
+
+```bash
+uv run pytest
+```
+
+The tests prove the gate against the real ClickHouse, in a scratch database `hack_test` that they create and
+drop: a pending or rejected proposal cannot be executed, an approved one runs once, and neither the MCP server
+nor the agent has a tool that decides or executes.
 
 ## Upstream repos
 

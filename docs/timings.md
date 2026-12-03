@@ -225,3 +225,45 @@ looked up.
    (`timeout_ms`), set to 120 s. A timeout or refusal fails the run with the error in the result.
 8. **`tool_choice="any"` with `parallel_tool_calls=False`** makes every turn exactly one tool call, which keeps
    the loop to a few lines. The loop stops after six model calls.
+
+## M3. MCP server with an approval gate (Friday 4 December 2026, 00:20)
+
+Done-test met: `uv run pytest` proves that a proposal cannot be executed without a recorded human decision.
+
+### Timings
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `uv run pytest`, 14 tests | 3.6 s | against the real ClickHouse, scratch database `hack_test` |
+| `get_forecast` through the MCP server | 0.5 s | real client over streamable HTTP; 48 hours ahead, stored |
+| One agent run at low effort, proposal stored as pending | 5.3 s | two model calls, 1.3 s and 3.4 s |
+
+Checked by hand through a real MCP client: the server lists exactly three tools; a proposal lands as `pending`;
+one citing an invented figure is refused and not stored; calling `approve_proposal` returns "Unknown tool";
+`hack.decide ... approve` without a terminal exits with an error and the proposal stays pending.
+
+### Surprises
+
+1. **The MCP Python SDK is at 2.3 and `FastMCP` is gone.** It is `from mcp.server.mcpserver import MCPServer`,
+   and host and port go to `run("streamable-http", host=..., port=...)`. The client is `from mcp import Client`
+   with a URL. Most examples on the web are for version 1.
+2. **The SDK's default port is 8000**, which the Agentic Data Stack's own MCP server holds. Ours uses 8765.
+3. **A tool that returns a `dict` arrives as JSON text** in `content[0].text`; `structured_content` is empty.
+4. **A tool's description is read when it is registered.** Appending the catalogue to the docstring afterwards
+   did nothing; it has to go in through `description=`.
+5. **In ClickHouse an alias hides the column of the same name.** `SELECT toString(ts) AS ts ... WHERE ts <= ...`
+   compared a string with a time and failed. It broke `get_forecast` until a real client called it; a test on the
+   real series now covers it.
+6. **`argMax` over no rows returns the first enum value, here `approved`.** A gate written as "the latest
+   decision is approved" would have opened for a proposal with no decision at all. The gate counts rows instead:
+   exactly one approval, no rejection, no earlier execution.
+7. **ClickHouse has no transactions and no unique keys.** `decide()` checks and then inserts, so two people
+   deciding in the same instant could both get a row in. The gate then stays shut (there is a test for
+   conflicting rows). Good enough for one laptop; say so if asked.
+8. **Status is derived, not stored.** HANDOFF says `propose_action` "writes a row with status pending". Here the
+   row has no status column: tables are append-only, and pending means no decision row exists yet.
+   `get_proposal` still answers `pending`.
+9. **The terminal check is not authentication.** It keeps a script or a model's tool call from deciding by
+   accident. Anyone with a shell here can decide, under any name.
+10. **Forecasts shown to a model are stored**, and a proposal points at one. That is how a figure is checked
+    against what the model was shown without keeping state in the server, and it leaves an audit record.

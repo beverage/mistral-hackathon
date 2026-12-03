@@ -4,8 +4,18 @@ version = "0.0.0"
 description = "Forecast-then-prescribe plumbing for the Ahead of Time hackathon"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "mcp>=2.3.0",
     "mistralai>=2",
 ]
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

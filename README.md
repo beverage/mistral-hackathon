@@ -50,25 +50,42 @@ There are two ClickHouse servers. The forecast functions (`aiForecast` and frien
 ## Test data
 
 The flow test's default series is the Rhine water level at Kaub (`HANDOFF.md`, section 7), with three gauges
-upstream of it: Maxau, Worms and Mainz.
+upstream of it: Maxau, Worms and Mainz. Each has water level (`W`, cm) and discharge (`Q`, m³/s) every 15 minutes.
 
 ```bash
 uv run python -I scripts/pull_pegel.py
+uv run python -I scripts/pull_pegel_history.py --accept-terms
+uv run python -I scripts/load_series.py
 ```
 
-Each run saves the server's responses, unchanged, to a new folder `data/raw/pegelonline/<UTC time>/`: water level
-(`W`, cm) and discharge (`Q`, m³/s) every 15 minutes, plus each station's description. `manifest.tsv` lists size,
-SHA-256, row count and first and last timestamp per file. The folders are committed, because the API keeps only
-the last 31 days.
+| Script | What it does | Where it lands |
+| --- | --- | --- |
+| `pull_pegel.py` | Saves the API's last 31 days, unchanged, with a manifest | `data/raw/pegelonline/<UTC time>/`, committed |
+| `pull_pegel_history.py` | Downloads everything since 1 January 2000 (413 MB, 35 s) | `data/history/pegelonline/`, git-ignored |
+| `load_series.py` | Loads the history into ClickHouse, **up to 15 October 2026 only** (28 s) | table `hack.points` on port 8125 |
 
 - **Source:** PEGELONLINE, the German waterways administration (WSV), `https://www.pegelonline.wsv.de`. No key.
 - **Licence:** Datenlizenz Deutschland Zero 2.0 (`DL-DE->Zero-2.0`), per PEGELONLINE's terms of use of
   21 May 2024, read on 3 December 2026. Copying, changing, combining and passing on are allowed, for commercial
-  use too, with no attribution required.
+  use too, with no attribution required. The history download asks you to accept those terms; that is what
+  `--accept-terms` means.
 - **Quality:** the readings are unchecked raw data, and WSV accepts no liability for them.
 - **Held back:** readings after 15 October 2026 are the backtest's unseen period (`HANDOFF.md`, M5). Nothing is
-  tuned on them, and nothing runs on them before `PREREG.md` is committed. Every reading pulled so far falls in
-  that period.
+  tuned on them, and nothing runs on them before `PREREG.md` is committed. The loader skips them, so they are
+  on disk but not in the database.
+- `./scripts/down.sh --volumes` deletes `hack.points`. Run `load_series.py` again afterwards.
+
+## Forecast from SQL
+
+One query fetches a series' recent readings and returns Timestral's quantile forecast:
+
+```bash
+curl -sS 'http://127.0.0.1:8125/?param_series=KAUB_W&param_asof=2026-10-08%2003:00:00&param_context=4096&param_horizon=96&param_step_s=900' --data-binary @sql/forecast.sql
+```
+
+It returns one row per future step: median, 10% and 90% quantiles, and the 1% and 99% tails. The model service
+accepts at most 8,192 readings of history and 256 steps ahead. `uv run python scripts/time_forecast.py` times it
+across context lengths and horizons; results are in `docs/timings.md`.
 
 ## Upstream repos
 

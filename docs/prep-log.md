@@ -28,6 +28,17 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
   00:15 to 3 December 22:30.
 - The files were not opened beyond their timestamps. Nothing is loaded into ClickHouse yet.
 
+**M1. Forecast from SQL** (3 December, 23:00)
+
+- `scripts/pull_pegel_history.py`: downloads the 15-minute history since 2000 for the same four gauges through
+  PEGELONLINE's download form. Downloaded once; 413 MB in `data/history/`, git-ignored.
+- `sql/points.sql` and `scripts/load_series.py`: one table for all series, `hack.points`, in the ClickHouse on
+  port 8125. The loader stops at 15 October 2026, so the held-back period is not in the database.
+- `sql/forecast.sql`: one parameterised query that returns median, q10, q90, q01 and q99 per future step.
+- `scripts/time_forecast.py`: times that query across context lengths and horizons.
+- Upstream's three examples and its smoke tests pass against the running stack.
+- All of this is plumbing for any series with a name, a time and a value. No decision logic, no costs, no UI.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:
@@ -36,6 +47,11 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
 2. Forecast repo: `TIMESERIES_MODEL=timestral-209m docker compose up --build -d --wait --wait-timeout 1200`.
 3. Stack: `./scripts/generate-env.sh`, then `docker compose up -d` with an override that rebinds ports 3000,
    9090, 3080 and 3081 to `127.0.0.1` (use `ports: !override`), and with `OPENAI_API_KEY` unset in the shell.
+4. Data: `scripts/pull_pegel_history.py --accept-terms`, create the table in `sql/points.sql`, load the JSON
+   files with timestamps converted to UTC and nothing after 15 October 2026.
+5. Forecast: `sql/forecast.sql` is short; the pattern is `aiForecast(history, horizon)` inside a subquery,
+   then `ARRAY JOIN`, so the model is called once.
 
-The pulled readings in `data/raw/` are data, not code. They cannot be fetched again once they are older than
-31 days, so keep a copy outside the repo if the repo has to be emptied.
+The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
+covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside
+the repo if the repo has to be emptied.

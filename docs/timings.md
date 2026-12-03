@@ -104,8 +104,8 @@ Done ahead of M1 because the source keeps only 31 days. Nothing is loaded into C
    fresh readings.
 4. **The long history looks finer than HANDOFF feared.** Each station page offers water level and discharge
    "since 01.01.2000", and the help page's sample has 15-minute rows. Formats are JSON, CSV and ZRXP, up to ten
-   gauges per ZIP. It is a web form that requires ticking the terms of use, not an API. Not downloaded, so the
-   resolution is not confirmed.
+   gauges per ZIP. It is a web form that requires ticking the terms of use, not an API. Downloaded later the
+   same evening: see M1, where the 15-minute resolution is confirmed.
 5. **All four gauges carry discharge as well as water level**, both every 15 minutes. Discharge runs one reading
    behind (last 22:15 against 22:30).
 6. **One gap in 24,523 readings.** Worms water level has no reading for 3 November 14:45. Every other series is
@@ -116,3 +116,62 @@ Done ahead of M1 because the source keeps only 31 days. Nothing is loaded into C
 9. **Everything pulled is inside the held-back period.** HANDOFF M5 says to develop on data up to 15 October
    only, and the API reaches back only to 2 November. M1's forecast of a real series therefore needs the long
    history, or it runs on held-back readings.
+
+## M1. Forecast from SQL (Thursday 3 December 2026)
+
+Done-test met: `sql/forecast.sql` returns a quantile forecast for Kaub water level in one query.
+
+### Timings
+
+| What | Time | Notes |
+| --- | --- | --- |
+| Forecast stack, first start | 76 s | from M0; builds two images and downloads the weights |
+| Upstream example `forecast.sql` | 1.3 s | through `docker compose exec`; first call after an idle hour |
+| Upstream examples `anomalies.sql`, `multivariate.sql` | 0.8 s, 0.6 s | |
+| Upstream HTTP smoke, SQL smoke, helper checks | 1.1 s, 1.6 s, 0.4 s | all pass; the SQL smoke prints its six zeroes |
+| `pull_pegel_history.py`, eight series since 2000 | 35 s | 413 MB of JSON, 944,055 rows per series |
+| `load_series.py`, one series | 3.5 s | 939,352 rows up to 15 October |
+| `load_series.py`, all eight | 28 s | 7.5 million rows, 40 MiB in ClickHouse |
+
+Time per forecast, in seconds: one SQL request to port 8125 that fetches the history and calls Timestral-209M
+once, on CPU. Kaub water level as of 8 October 2026 05:00 local, five runs per cell, each with a different
+history (`scripts/time_forecast.py`).
+
+| Context (readings) | Horizon 24 | Horizon 96 |
+| --- | --- | --- |
+| 512 | 0.19 (0.16 to 0.40) | 0.17 (0.17 to 0.21) |
+| 4,096 | 0.45 (0.42 to 0.47) | 0.50 (0.44 to 0.55) |
+| 8,192 | 0.68 (0.64 to 0.81) | 0.85 (0.70 to 1.08) |
+| 16,384 | refused | refused |
+
+Median, with minimum and maximum in brackets.
+
+### Surprises
+
+1. **16,384 readings cannot be timed.** The model service refuses more than 8,192 readings of history and more
+   than 256 steps ahead. Both are constants in `vendor/clickhouse-timeseries-ai/server/engine.py` (`MAX_POINTS`,
+   `MAX_HORIZON`), not settings. The refusal takes 0.05 s and its message is vague ("targets channels must be
+   nonempty bounded arrays"). Raising it means running a patched copy of the server. Not done.
+2. **At 15-minute steps the limits are 85 days of history and 64 hours ahead.** A "wait N days" decision beyond
+   two and a half days needs coarser steps. Hourly means would give 341 days of history and 10 days ahead.
+3. **Forecasts are fast.** Under a second at the largest context. A backtest of thousands of forecasts costs
+   minutes; the agent calls, not the model, will set its budget.
+4. **The long history is 15-minute data**, not daily as HANDOFF feared: every series runs from 1 January 2000
+   01:00 to today with no missing step and no null. The download is a plain form post with no token; the
+   terms-of-use tick is checked only in the browser.
+5. **The history and the API disagree for some gauges.** Over the 31 days both cover, Kaub is identical in both
+   series. Maxau water level differs by 1 or 2 cm in 1,336 of 3,066 readings (the API mostly 1 cm higher), Mainz
+   water level in 35 readings in one night (9 to 10 November), and three other series in one reading each. The
+   history also has the Worms reading the API lacks. Use one source per series; do not splice.
+6. **Gauge readings can be negative.** Kaub read −6 cm on 1 October 2026, the lowest in the 27 years on file;
+   Worms has gone to −33 cm. Nothing may assume a positive level.
+7. **`scripts/lib.sh` works only when sourced from bash.** It finds the repo through `BASH_SOURCE`, which zsh
+   leaves empty. The scripts themselves run under bash; sourcing the file in an interactive zsh points at the
+   wrong folder.
+
+### Not run
+
+- The forecast repo's unit tests (`tests/run.py`). They need its Python dependencies, PyTorch included,
+  installed on the host. The smoke tests against the running stack were run instead.
+- No forecast was compared with what happened. The query above forecasts 8 to 9 October, inside the
+  development period, so that comparison is allowed whenever it is wanted.

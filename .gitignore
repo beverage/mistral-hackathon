@@ -13,3 +13,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# long PEGELONLINE history: about 400 MB, re-downloadable (scripts/pull_pegel_history.py)
+data/history/

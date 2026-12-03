@@ -1,0 +1,9 @@
+[project]
+name = "mistral-hackathon"
+version = "0.0.0"
+description = "Forecast-then-prescribe plumbing for the Ahead of Time hackathon"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv]
+package = false

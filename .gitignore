@@ -1,0 +1,15 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# upstream repos, cloned by scripts/bootstrap.sh
+vendor/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store

@@ -25,3 +25,6 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
 2. Forecast repo: `TIMESERIES_MODEL=timestral-209m docker compose up --build -d --wait --wait-timeout 1200`.
 3. Stack: `./scripts/generate-env.sh`, then `docker compose up -d` with an override that rebinds ports 3000,
    9090, 3080 and 3081 to `127.0.0.1` (use `ports: !override`), and with `OPENAI_API_KEY` unset in the shell.
+
+**M0 done-test passed** (3 December, 21:05): stacks torn down with volumes, repo cloned to an empty folder,
+`./scripts/up.sh` and `./scripts/check.sh` there, all checks green in 84 s with images cached.

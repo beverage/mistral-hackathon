@@ -15,7 +15,12 @@ Desktop 4.42 with 10 CPUs and 16 GB.
 | Langfuse answering after start | 9 s | |
 | LibreChat answering after start | under 5 s | |
 | `scripts/up.sh`, cold, end to end | 4 min 15 s | 20:57:28 to 21:01:43 |
-| `scripts/up.sh` from a scratch clone, images cached | _pending_ | the M0 done-test |
+| `scripts/up.sh` from a scratch clone, images cached | 84 s | the M0 done-test: empty volumes, weights downloaded again; forecast 43 s, stack 23 s, Langfuse 15 s |
+| `scripts/up.sh` in this repo, images cached, empty volumes | 68 s | forecast 33 s, stack 23 s, Langfuse 11 s |
+
+M0 done-test, 21:03 to 21:05: both stacks torn down with their volumes, the repo cloned to an empty folder,
+`./scripts/up.sh` then `./scripts/check.sh` there. All seven checks passed. A restart that keeps the volumes was
+not timed.
 
 Memory in use with both stacks idle: about 6.2 GiB of 15.6 GiB. The largest are Langfuse web (1.7 GiB), the
 Timestral model service (1.1 GiB), the Langfuse worker (0.9 GiB) and the forecast ClickHouse (0.7 GiB). The old

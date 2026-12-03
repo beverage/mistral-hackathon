@@ -20,6 +20,14 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 **M0 done-test passed** (3 December, 21:05): stacks torn down with volumes, repo cloned to an empty folder,
 `./scripts/up.sh` and `./scripts/check.sh` there, all checks green in 84 s with images cached.
 
+**Test data pulled** (3 December, 22:33). Not a milestone; done now because the source keeps only 31 days.
+
+- `scripts/pull_pegel.py`: saves the raw PEGELONLINE responses for Maxau, Worms, Mainz and Kaub (water level and
+  discharge, 15-minute steps, plus station descriptions) and writes a manifest. Standard library only.
+- First pull committed in `data/raw/pegelonline/2026-12-03T2133Z/`: 12 files, 1.8 MB, readings from 2 November
+  00:15 to 3 December 22:30.
+- The files were not opened beyond their timestamps. Nothing is loaded into ClickHouse yet.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:
@@ -28,3 +36,6 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
 2. Forecast repo: `TIMESERIES_MODEL=timestral-209m docker compose up --build -d --wait --wait-timeout 1200`.
 3. Stack: `./scripts/generate-env.sh`, then `docker compose up -d` with an override that rebinds ports 3000,
    9090, 3080 and 3081 to `127.0.0.1` (use `ports: !override`), and with `OPENAI_API_KEY` unset in the shell.
+
+The pulled readings in `data/raw/` are data, not code. They cannot be fetched again once they are older than
+31 days, so keep a copy outside the repo if the repo has to be emptied.

@@ -1,0 +1,136 @@
+{
+  "uuid": "b6c6d5c8-e2d5-4469-8dd8-fa972ef7eaea",
+  "number": "23700200",
+  "shortname": "MAXAU",
+  "longname": "MAXAU",
+  "km": 362.327,
+  "agency": "STANDORT MANNHEIM",
+  "longitude": 8.305564,
+  "latitude": 49.038977,
+  "voiceServiceNumber": "+49 228 286527 548",
+  "water": {
+    "shortname": "RHEIN",
+    "longname": "RHEIN"
+  },
+  "timeseries": [
+    {
+      "shortname": "Q",
+      "longname": "ABFLUSS_ROHDATEN",
+      "unit": "m³/s",
+      "equidistance": 15,
+      "characteristicValues": []
+    },
+    {
+      "shortname": "W",
+      "longname": "WASSERSTAND ROHDATEN",
+      "unit": "cm",
+      "equidistance": 15,
+      "gaugeZero": {
+        "unit": "m. ü. NHN",
+        "value": 97.721,
+        "validFrom": "2017-07-18"
+      },
+      "characteristicValues": [
+        {
+          "shortname": "TuGLW",
+          "longname": "verkehrsgesicherte Fahrrinnentiefe unter GlW (Tiefe unter GlW)",
+          "unit": "cm",
+          "value": 210.0,
+          "validFrom": "2004-01-01"
+        },
+        {
+          "shortname": "NW",
+          "longname": "Niedrigster Tageswasserstand ",
+          "unit": "cm",
+          "value": 311.0,
+          "occurrences": [
+            "2018-11-26"
+          ],
+          "timespanStart": "2010-11-01",
+          "timespanEnd": "2020-10-31"
+        },
+        {
+          "shortname": "MW",
+          "longname": "Mittel der Tageswasserstände ",
+          "unit": "cm",
+          "value": 496.0,
+          "timespanStart": "2010-11-01",
+          "timespanEnd": "2020-10-31"
+        },
+        {
+          "shortname": "HSW",
+          "longname": "höchster Schifffahrtswasserstand",
+          "unit": "cm",
+          "value": 750.0,
+          "validFrom": "1950-01-01"
+        },
+        {
+          "shortname": "HW",
+          "longname": "Höchster Momentanwasserstand ",
+          "unit": "cm",
+          "value": 870.0,
+          "occurrences": [
+            "2013-06-02"
+          ],
+          "timespanStart": "2010-11-01",
+          "timespanEnd": "2020-10-31"
+        },
+        {
+          "shortname": "GlW",
+          "longname": "gleichwertiger Wasserstand",
+          "unit": "cm",
+          "value": 372.0,
+          "validFrom": "2023-01-01"
+        },
+        {
+          "shortname": "M_II",
+          "longname": "Marke_II",
+          "unit": "cm",
+          "value": 750.0,
+          "validFrom": "2004-01-01"
+        },
+        {
+          "shortname": "NNW",
+          "longname": "Niedrigster Niedrigwasserstand",
+          "unit": "cm",
+          "value": 231.0,
+          "occurrences": [
+            "1885-01-28"
+          ]
+        },
+        {
+          "shortname": "M_I",
+          "longname": "Marke_I",
+          "unit": "cm",
+          "value": 620.0,
+          "validFrom": "2004-04-29"
+        },
+        {
+          "shortname": "HHW",
+          "longname": "Höchster Hochwasserstand",
+          "unit": "cm",
+          "value": 884.0,
+          "occurrences": [
+            "1999-05-14"
+          ]
+        },
+        {
+          "shortname": "MNW",
+          "longname": "Mittel der Niedrigwasserstände ",
+          "unit": "cm",
+          "value": 353.0,
+          "timespanStart": "2010-11-01",
+          "timespanEnd": "2020-10-31"
+        },
+        {
+          "shortname": "MHW",
+          "longname": "Mittel der Hochwasserstände ",
+          "unit": "cm",
+          "value": 785.0,
+          "timespanStart": "2010-11-01",
+          "timespanEnd": "2020-10-31"
+        }
+      ]
+    }
+  ]
+}

@@ -80,3 +80,39 @@ Timestral model service (1.1 GiB), the Langfuse worker (0.9 GiB) and the forecas
 
 The two forecast images are built locally from the pinned commit. Timestral weights are pinned by the forecast
 repo to Hugging Face revision `9874d252ab0aae16f7f7c999f98f98d6ad7d8365`.
+
+## Test data pull (Thursday 3 December 2026)
+
+Done ahead of M1 because the source keeps only 31 days. Nothing is loaded into ClickHouse yet.
+
+### Timings
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `scripts/pull_pegel.py`, four gauges | 4 s | 12 requests, 1.8 MB, home fibre |
+| One series, 31 days of 15-minute readings | about 0.3 s | 3,066 rows, 225 kB of JSON |
+
+### Surprises
+
+1. **The endpoint in HANDOFF section 7 works as written.** No key, no rate limit met. Stations can be addressed
+   by name (`KAUB`) or by id; the script uses ids.
+2. **The API keeps 31 days, counted from midnight, not 30.** At 22:30 on 3 December the earliest reading was
+   2 November 00:15. `start=P30D` leaves the first 46.5 hours behind. A longer window (`P35D`, `P60D`) returns
+   everything there is, so the script asks for `P35D`.
+3. **15-minute readings from 16 October to 1 November are no longer in the API.** Daily pulls do not bring them
+   back. From here on, one pull within any 31 days keeps the series continuous; pull again on Saturday morning for
+   fresh readings.
+4. **The long history looks finer than HANDOFF feared.** Each station page offers water level and discharge
+   "since 01.01.2000", and the help page's sample has 15-minute rows. Formats are JSON, CSV and ZRXP, up to ten
+   gauges per ZIP. It is a web form that requires ticking the terms of use, not an API. Not downloaded, so the
+   resolution is not confirmed.
+5. **All four gauges carry discharge as well as water level**, both every 15 minutes. Discharge runs one reading
+   behind (last 22:15 against 22:30).
+6. **One gap in 24,523 readings.** Worms water level has no reading for 3 November 14:45. Every other series is
+   complete, sorted, and free of duplicates and nulls. The loader still has to cope with gaps.
+7. **Timestamps are German legal time with an explicit offset** (`+01:00` now, `+02:00` in summer). The 31 days
+   pulled contain no clock change; the long history does.
+8. **Licence:** Datenlizenz Deutschland Zero 2.0. See the README.
+9. **Everything pulled is inside the held-back period.** HANDOFF M5 says to develop on data up to 15 October
+   only, and the API reaches back only to 2 November. M1's forecast of a real series therefore needs the long
+   history, or it runs on held-back readings.

@@ -47,6 +47,29 @@ loopback only.
 
 There are two ClickHouse servers. The forecast functions (`aiForecast` and friends) exist only in the one on 8125.
 
+## Test data
+
+The flow test's default series is the Rhine water level at Kaub (`HANDOFF.md`, section 7), with three gauges
+upstream of it: Maxau, Worms and Mainz.
+
+```bash
+uv run python -I scripts/pull_pegel.py
+```
+
+Each run saves the server's responses, unchanged, to a new folder `data/raw/pegelonline/<UTC time>/`: water level
+(`W`, cm) and discharge (`Q`, m³/s) every 15 minutes, plus each station's description. `manifest.tsv` lists size,
+SHA-256, row count and first and last timestamp per file. The folders are committed, because the API keeps only
+the last 31 days.
+
+- **Source:** PEGELONLINE, the German waterways administration (WSV), `https://www.pegelonline.wsv.de`. No key.
+- **Licence:** Datenlizenz Deutschland Zero 2.0 (`DL-DE->Zero-2.0`), per PEGELONLINE's terms of use of
+  21 May 2024, read on 3 December 2026. Copying, changing, combining and passing on are allowed, for commercial
+  use too, with no attribution required.
+- **Quality:** the readings are unchecked raw data, and WSV accepts no liability for them.
+- **Held back:** readings after 15 October 2026 are the backtest's unseen period (`HANDOFF.md`, M5). Nothing is
+  tuned on them, and nothing runs on them before `PREREG.md` is committed. Every reading pulled so far falls in
+  that period.
+
 ## Upstream repos
 
 | Repo | Pinned commit |

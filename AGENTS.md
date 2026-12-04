@@ -39,6 +39,10 @@ repo public.
 **Until Saturday 10:30** nobody knows whether prior work is allowed. Build plumbing, harness and tests only: no
 product logic for the idea, no demo UI. List what you build in `docs/prep-log.md`, with the time.
 
+**Until Saturday there are no pull requests** (Alex, 4 Dec, 16:58): changes are pushed straight to `main`. The
+guard still refuses an agent's edits in a checkout that is on `main`. So edit in a worktree as rule 2 says, then
+fast-forward `main` to your branch from the primary checkout (`git merge --ff-only <task>`) and push.
+
 **Cutoffs on the day:** not set yet. Alex writes them on this line.
 
 **Decisions** that constrain someone else or reverse a direction get one short file each in `docs/decisions/`
@@ -57,8 +61,8 @@ a scratch database for each test run.
 - The `hack` database holds the proposals a person decides from. To run the agent or the MCP server from a
   worktree without adding to them, set `HACK_DB=hack_<task>`, and `HACK_MCP_PORT` for a second server. The
   series are always read from `hack`.
-- While Alex works alone, before the team fans out, `GUARD_ALLOW_MAIN=1` in the environment an agent starts
-  from lets it edit on main. Nobody else sets it.
+- `GUARD_ALLOW_MAIN=1` in the environment an agent starts from lets it edit in a checkout that is on `main`.
+  It is for the time before the fan-out. A person sets it, never an agent.
 
 ## Commands
 

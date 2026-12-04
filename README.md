@@ -395,13 +395,14 @@ the last hackathon, where it worked. `AGENTS.md` is the page agents read; `docs/
   agents off `main` on each laptop, and people keep off it by agreement. To turn the rule on then:
   `gh api -X POST repos/beverage/mistral-hackathon/rulesets --input .github/rulesets/main.json`.
 - **The guard holds agents, not people, and only their edit tools.** A shell command can still write anywhere.
-- **While Alex works alone**, `GUARD_ALLOW_MAIN=1` in the environment an agent starts from lets it edit on
-  `main`.
+- **Until Saturday changes go straight to `main`**, with no pull request (Alex, 4 December, 16:58). An agent's
+  edit tools are refused in a checkout on `main` all the same. The agent edits in a worktree and `main` is
+  fast-forwarded to its branch, or its person sets `GUARD_ALLOW_MAIN=1` in the environment the agent starts from.
 - **Tried on Friday:** every refusal of the hook, in this checkout and from a worktree; the pre-commit hook
   refusing a staged key; the tests against a plain ClickHouse, 26.3 and 26.8; two test runs at once; the stack
   scripts refusing from a worktree. Figures are in `docs/timings.md`.
-- **Not tried when this was written:** CI on GitHub, which first runs when this is pushed; the Codex hooks
-  (Codex is not installed here); the rule for `main`.
+- **CI's first run** was the push of this work, at 16:48: green in 50 s, 41 tests passed and 1 skipped.
+- **Not tried:** a pull request; the Codex hooks (Codex is not installed here); the rule for `main`.
 
 ## Upstream repos
 

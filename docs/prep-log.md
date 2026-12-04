@@ -153,6 +153,9 @@ the repo of the last hackathon (Alex's own); nothing here is about the idea.
 - So that worktrees work: a scratch database per test run, the primary checkout's `.env` read from a worktree,
   and the stack scripts refusing outside the primary checkout.
 - 11 tests added (`tests/test_process.py`); one test now skips, instead of failing, where no series is loaded.
+- 16:48: pushed. CI's first run on GitHub was green in 50 s.
+- 16:58: Alex decided that until Saturday changes go straight to `main`, with no pull request. Filed in
+  `docs/decisions/`. This note and CI's figures were written in a worktree and `main` fast-forwarded to it.
 
 ## Rebuild from an empty repo
 

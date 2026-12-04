@@ -751,6 +751,8 @@ from a sibling worktree, made from a snapshot of the work before it was committe
 | `uv run pytest`, 42 tests | 4.9 s | 11 of them new |
 | The tests against a scratch plain ClickHouse | 4.5 to 4.6 s | 26.3.62.3 and 26.8.54.12: 41 pass, 1 skips (it needs the loaded series) |
 | Two test runs at once, primary checkout and worktree | 4.8 s and 5.3 s | both pass, each in a scratch database of its own |
+| CI's first run on GitHub, start to end | 50 s | green, at 16:48 on the push; 24 s of it starting the ClickHouse container |
+| In that run: the guard, `uv sync --locked`, `uv run pytest` | under 1 s, 1 s, 6 s | 152 files clean; 41 passed and 1 skipped in 4.22 s |
 
 Tried against the real hook, with this repo and a worktree of it: an edit on `main` is refused, and allowed with
 `GUARD_ALLOW_MAIN=1`; an edit in a worktree is allowed, also from a session started in the primary checkout; a
@@ -776,5 +778,9 @@ the same 15 containers were running afterwards; `check.sh` passed there; the pri
 - **`up.sh` from a worktree would have cloned a second `vendor/`, generated new passwords and started the same
   two Compose projects against the old volumes.** Read from the scripts, not tried. The refusal was tried.
 - **A killed test run leaves its scratch database behind** (`SHOW DATABASES LIKE 'hack_test_%'`).
-- Not tried: CI on GitHub (it first runs on the push of this), the Codex hooks, the rule for `main`, and any
-  machine but this one.
+- **CI needed no change after its first run.** The plain ClickHouse 26.8 came up healthy, and the one test that
+  needs the loaded series skipped, as it had against the scratch containers here.
+- **16:58, Alex: until Saturday changes go straight to `main`, with no pull request.** The guard still refuses an
+  agent's edits in a checkout on `main`, so this entry was written in a sibling worktree and `main` was
+  fast-forwarded to its branch. The agent did not set `GUARD_ALLOW_MAIN` for itself: that is a person's to set.
+- Not tried: a pull request, the Codex hooks, the rule for `main`, and any machine but this one.

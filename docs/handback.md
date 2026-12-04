@@ -13,8 +13,9 @@ trace were then read back from ClickHouse and Langfuse. Four test proposals are 
 been read through Langfuse's API only; nobody has recorded looking at one in the Langfuse UI.
 
 **Since 16:48 the repo has the process of the last hackathon**: a guard, agent hooks, a pre-commit hook, CI,
-a decisions folder and `AGENTS.md`. Changes go through a worktree and a pull request, merged on green CI with no
-review. The README's "Changing the repo" lists the pieces and what was tried.
+a decisions folder and `AGENTS.md`. From the fan-out on Saturday, changes go through a worktree and a pull
+request, merged on green CI with no review. Until then they are pushed straight to `main` (Alex, 16:58). The
+README's "Changing the repo" lists the pieces and what was tried.
 
 ## 1. Timings
 
@@ -31,6 +32,7 @@ All of them are in `docs/timings.md`. The ones that shape Saturday:
 | The held-back backtest, 185 forecasts and 47 agent runs | 11 min 50 s |
 | The same table again, from the kept answers | 2 s |
 | `uv run pytest`, 42 tests | 5 s |
+| CI on GitHub, one run: the guard and the tests | 50 s |
 
 Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 tokens in and 45,487 out.
 
@@ -90,8 +92,9 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 4. If anything is committed before 10:30, move the tag and push both: `git tag -f pre-event`, `git push`,
    `git push -f origin pre-event`. The repo is on GitHub, private (`beverage/mistral-hackathon`), since
    Friday 16:08. A team member needs an invitation to it, then follows "From a fresh clone" in the README.
-   - **An agent session is now refused edits on `main`.** It works in a worktree and opens a pull request
-     (`AGENTS.md`). While Alex works alone, `GUARD_ALLOW_MAIN=1` in the agent's environment lifts that.
+   - **An agent session is now refused edits in a checkout on `main`.** Until the fan-out it edits in a
+     worktree and `main` is fast-forwarded to its branch, with no pull request; or a person sets
+     `GUARD_ALLOW_MAIN=1` in the agent's environment. From the fan-out it opens a pull request (`AGENTS.md`).
    - **Decide how `main` is held once the team fans out.** GitHub refuses the rule in
      `.github/rulesets/main.json` on a private repo on the free plan. Three ways, Alex's choice: leave it to
      the hooks and to agreement; GitHub Pro; or make the repo public once the hosts have answered on prior

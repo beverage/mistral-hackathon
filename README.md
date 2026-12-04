@@ -55,7 +55,7 @@ For a team member who has this repo and nothing else. The repo is private on Git
 
    | Command or address | What it shows |
    | --- | --- |
-   | `uv run pytest` | 42 tests, about 5 s, no call to Mistral |
+   | `uv run pytest` | 44 tests, about 6 s, no call to Mistral |
    | `uv run python -m hack.agent` | One agent run: a forecast, a proposal, a trace. Two calls to Mistral |
    | `uv run python -m hack.decide` | The pending proposals; see Proposals and the approval gate |
    | `http://localhost:3080` | LibreChat; see Chat surface |
@@ -92,14 +92,21 @@ For a team member who has this repo and nothing else. The repo is private on Git
 
 `up.sh` clones the two upstream repos into `vendor/` at pinned commits, generates the stack's secrets, then starts
 both stacks. The first start builds two images and downloads the Timestral weights; allow 20 minutes and several
-GB. A later start from stopped stacks took 83 s. `check.sh` runs one forecast through SQL and confirms that every
+GB. A later start from stopped stacks took 83 s on Friday, when the forecast stack's part (54 s) still included a
+rebuild; without one that part takes 11 s. `check.sh` runs one forecast through SQL and confirms that every
 published port is loopback only.
 
-**`up.sh` can change the ClickHouse version.** It builds the forecast stack's images on every start, and the
-build asks the registry what `clickhouse/clickhouse-server:26.8` is that day. On Friday evening that was a newer
-patch than on Thursday: 235 MB were downloaded and the image was rebuilt, without a word. The backtest's table
-came out the same on it. Compare `SELECT version()` before and after if it matters; see `docs/timings.md`, "Cold
-start".
+**`up.sh` builds a forecast image only when it is missing.** A build asks the registry what its base images are
+that day, so it needs the network and can bring a newer ClickHouse. On Friday evening, when `up.sh` still built
+on every start, that moved 26.8.54.12 to 26.8.55.16, with a 235 MB download and without a word. Now a plain start
+uses the images on the machine and prints the ClickHouse version it brought up. To build both forecast images
+again, on that day's base images:
+
+```bash
+./scripts/up.sh --build
+```
+
+The backtest's table came out the same on 26.8.55.16; see `docs/timings.md`, "Cold start".
 
 ```bash
 ./scripts/down.sh

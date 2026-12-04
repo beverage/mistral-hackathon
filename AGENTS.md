@@ -68,8 +68,9 @@ a scratch database for each test run.
 
 ```
 ./scripts/up.sh                      # both stacks; export MISTRAL_API_KEY first, or LibreChat has no key
+./scripts/up.sh --build              # the same, building the forecast images again: needs the network
 ./scripts/check.sh                   # stacks up, loopback only, vendor/ unmodified
-uv run pytest                        # about 5 s; needs ClickHouse on 127.0.0.1:8125
+uv run pytest                        # about 6 s; needs ClickHouse on 127.0.0.1:8125
 python3 -I scripts/guard.py --all    # the guard over every tracked file, as CI runs it
 uv run python -m hack.server         # the MCP server on 127.0.0.1:8765; restart LibreChat after starting it
 uv run python -m hack.agent          # one agent run on the Kaub series (a few cents of Mistral)

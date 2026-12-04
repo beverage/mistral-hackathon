@@ -25,6 +25,7 @@ All of them are in `docs/timings.md`. The ones that shape Saturday:
 | --- | --- |
 | `./scripts/up.sh`, images cached, empty volumes | 68 to 84 s |
 | `./scripts/up.sh` from stopped stacks, data kept (Friday 21:53) | 83 s, with a 235 MB download nobody asked for |
+| `./scripts/up.sh` with only the forecast stack stopped, no build (Saturday 00:32) | 14 s; the forecast stack 11 s, against 54 s |
 | The whole morning order, from `down.sh` to `check.sh` passing | 2 min 22 s |
 | `./scripts/up.sh`, first time on a machine | 4 min 15 s; upstream warns of 20 min |
 | One forecast from SQL, 4,096 readings of history, 64 hours ahead | 0.5 to 0.6 s |
@@ -33,7 +34,7 @@ All of them are in `docs/timings.md`. The ones that shape Saturday:
 | Recreating the LibreChat container | 19 s |
 | The held-back backtest, 185 forecasts and 47 agent runs | 11 min 50 s |
 | The same table again, from the kept answers | 2 s |
-| `uv run pytest`, 42 tests | 5 s |
+| `uv run pytest`, 44 tests | 6 s |
 | CI on GitHub, one run: the guard and the tests | 50 s |
 
 Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 tokens in and 45,487 out.
@@ -64,7 +65,7 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 | Process | GitHub refuses a rule for `main`, and auto-merge, on a private repo on the free plan | Not fixed. The hooks and agreement hold it until the plan or the visibility changes |
 | Process | `up.sh` from a worktree would have started a second copy of both stacks | `up.sh`, `down.sh`, `bootstrap.sh` and `make_env.sh` refuse outside the primary checkout |
 | Process | Every test run used the one scratch database `hack_test` | Each run has its own, `hack_test_<pid>` |
-| Cold start | `up.sh` rebuilt ClickHouse on a newer upstream patch, 26.8.54.12 to 26.8.55.16, unasked | Not fixed. The held-back table is the same on it. See section 3, step 1 |
+| Cold start | `up.sh` rebuilt ClickHouse on a newer upstream patch, 26.8.54.12 to 26.8.55.16, unasked | Since Saturday 00:30 `up.sh` builds only a missing image, or with `--build`. The held-back table is the same on 26.8.55.16 |
 
 **Broken and not fixed:**
 
@@ -87,12 +88,15 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 **Before 10:30**
 
 1. **Do not pull images.** Six of the stack's images have floating tags (`docs/timings.md`, M0).
-   - **`up.sh` pulls one by itself.** It builds the forecast images on every start, and the build looks up
-     `clickhouse/clickhouse-server:26.8` at the registry. On Friday at 21:53 that brought a newer patch and a
-     235 MB download. It can happen again on Saturday morning, on the venue's network. A change that would stop
-     it: build only when an image is missing, or when asked. Not made; Alex decides.
-   - The cold start of Friday 21:53 is the state to expect: ClickHouse 26.8.55.16, every row and every other
-     image as before.
+   - **`up.sh` no longer pulls one by itself.** Until Saturday 00:30 it built the forecast images on every
+     start, and a build looks up `clickhouse/clickhouse-server:26.8` at the registry: on Friday at 21:53 that
+     brought a newer patch and a 235 MB download. Now it builds only an image that is missing (Alex's word,
+     Saturday 00:27). So no `--build` on the day unless the newer base is wanted, and the two
+     `clickhouse-timeseries-ai-*` images stay on the machine.
+   - The state to expect: ClickHouse 26.8.55.16, which `up.sh` now prints, every row and every other image as
+     on Friday.
+   - Still not tried: a start with the network off. The build was the start's one known look-up at a registry.
+     Whether anything else in the two stacks reaches out when it starts is not known.
 2. (Tried from stopped stacks on Friday at 21:53: it works as written, 2 min 22 s in all.)
    Start Docker, then in a shell that has `MISTRAL_API_KEY`, in this order: `./scripts/up.sh`;
    `uv run python -m hack.server` in a terminal of its own; `docker restart agentic-data-stack-librechat-1`;

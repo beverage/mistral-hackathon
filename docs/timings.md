@@ -822,3 +822,36 @@ after. Docker Desktop itself was not restarted, and no call to Mistral was made.
 - LibreChat's log also says "Stored stub config for recovery via reinitialize" for a server it could not reach,
   so it may be able to reconnect without a restart. Not tried.
 - Not covered: a restart of Docker Desktop itself; a chat message after the restart, which needs Alex's login.
+
+## `up.sh` builds only when asked (Saturday 5 December 2026, 00:27 to 00:34)
+
+Alex's word on the cold start's finding: change it. `up.sh` passed `--build` to Compose on every start. Now it
+passes it only when `up.sh` itself is given `--build`. Without it, Compose builds an image only when there is
+none of that name on the machine.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `./scripts/up.sh` on running stacks | 4 s | no build step, no look-up at a registry, no container of the forecast stack touched |
+| `./scripts/up.sh --pull` | at once | "usage: up.sh [--build]", exit 2, before anything starts |
+| `./scripts/up.sh --build` on running stacks | 5 s | three look-ups at registries, every step cached, both image ids unchanged, no container recreated |
+| Forecast stack stopped (`docker compose down`, volumes kept), then `./scripts/up.sh` | 14 s | forecast stack 11 s, against 54 s on Friday; no build step; ClickHouse 26.8.55.16 |
+| `uv run pytest` | 6.2 to 6.6 s | 44 pass; the two new ones take 0.9 s |
+| `./scripts/check.sh` after each start | 1 s | all nine checks pass |
+
+- **Compose's own choice was read from dry runs first** (`docker compose --dry-run up`). With the images present
+  and no `--build`, it builds nothing. With `--build`, it builds both. Under another project name, where no
+  image of that name exists, it builds both without being asked: so a fresh clone still builds on its first
+  start. That last case was read from the dry run only.
+- **`--build` was run for real only after the registry was asked for the tag's digest**
+  (`docker buildx imagetools inspect`). It was still `sha256:b183a9a48a57...`, the one Friday's image was built
+  from, so the build could only find its cache. Had the tag moved again, the flag would not have been run.
+- **The state of both stacks is identical** before the change and after the last start, by the same script as
+  for the cold start: image ids, versions, every count.
+- One container runs again on every `up.sh`, as it did before the change: the upstream stack's one-shot
+  `agentic-data-stack-librechat-user-init-1`.
+- `up.sh` prints the ClickHouse version once the forecast stack is up, so a change shows in its output.
+- `tests/test_up.py` runs the real `up.sh` beside stand-ins for `lib.sh`, `bootstrap.sh`, `make_env.sh` and
+  `curl`, and reads the Compose calls it makes. Both tests fail against the script as it was.
+- Not tried: a start with the network off, which is Alex's to run; a first start on a machine without the
+  images, with the changed script; the agentic stack was not stopped this time. Our MCP server was left running
+  through the forecast stack's restart, and no tool call was sent to it afterwards.

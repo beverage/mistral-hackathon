@@ -164,6 +164,17 @@ the repo of the last hackathon (Alex's own); nothing here is about the idea.
 - Found: `up.sh` rebuilt the ClickHouse image on a newer upstream patch. The held-back table was made again from
   nothing on the new version and is the same.
 
+## Saturday 5 December 2026
+
+Before 10:30, so the same limit holds: plumbing, harness, tests.
+
+**`up.sh` builds only when asked** (00:27 to 00:34). Alex's word, on the cold start's finding.
+
+- `scripts/up.sh`: `--build` reaches Compose only when `up.sh` is given `--build`. Any other argument stops it
+  before it starts anything. It prints the ClickHouse version it brought up.
+- `tests/test_up.py`: two tests, run without Docker.
+- Tried on the running stacks and from a stopped forecast stack: no build and no look-up at a registry.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:

@@ -588,8 +588,9 @@ for this series: anything tuned after looking at this result is no longer tested
 ## M6. Chat surface (Friday 4 December 2026, 14:05 to 14:55)
 
 Done-test met at 14:43: Alex sent one chat message in LibreChat. Mistral Large 4 called our MCP tools, the
-proposal was stored as pending, and LibreChat's own trace reached the same Langfuse project as ours. Left open:
-Alex's decision on the demo surface.
+proposal was stored as pending, and LibreChat's own trace reached the same Langfuse project as ours.
+
+**Alex decided (4 December, 14:47): LibreChat is the demo surface.** No plain page.
 
 ### Timings
 
@@ -652,9 +653,16 @@ set; 24 steps, three of them generations with token counts), and ours, `get_fore
 7. **The chat worked at the first message.** Mistral accepted the tool schemas LibreChat builds from our MCP
    server, and LibreChat passed our server's instructions to the model as a system message.
 8. **The first word of each piece of text is missing in the chat**: "got the 48-hour forecast", "! Here's a
-   summary". It is missing in LibreChat's own trace too, so it is lost between Mistral's stream and LibreChat.
-   Each of those answers came after reasoning tokens. Not fixed; `addParams` with a reasoning effort is the
-   first thing to try.
+   summary". It is missing in LibreChat's own trace too. **Cause found, not fixed.** Mistral streams its
+   reasoning as list-shaped content and the answer as plain strings. At the change-over one delta holds both:
+   the last piece of reasoning and the first piece of the answer (seen directly:
+   `[{"type": "thinking", ...}, {"type": "text", "text": "The current"}]`, then `" water level at KA"`).
+   LibreChat keeps the strings and drops that piece. Seen in one of three direct calls, the one that followed
+   a tool result. **No setting turns the reasoning off**: `reasoning_effort: none` is refused (HTTP 400; only
+   low, medium and high exist), and low still reasons. So a reasoning effort in the endpoint config would make
+   the chat faster but would not bring the word back. What is left to try: LibreChat's "disable streaming"
+   switch in the chat's parameters, or a small pass-through between LibreChat and Mistral that mends that one
+   delta. Neither was tried.
 9. **The chat is not the backtested agent.** It gets the catalogue (in the tool's description) and the
    server's two sentences, but not the cost table, which is in `hack/agent.py`'s task text. It argued from the
    level alone. To show the measured agent in LibreChat, its task text has to reach the chat, through a saved
@@ -664,9 +672,15 @@ set; 24 steps, three of them generations with token counts), and ours, `get_fore
 11. **LibreChat records the model call as `ChatOpenAI`**, with empty model parameters. The dropped parameters
     cannot be seen in the trace; that the call succeeded is the evidence.
 
+12. **The chat runs at the model's default reasoning effort, which is high.** `hack/agent.py` uses low. That is
+    most of why one chat answer takes 32 s. `addParams` with `reasoning_effort: low` in `config/librechat.yaml`
+    would make them match. Not done.
+
+Calls to Mistral for this milestone: three by the chat, and four small ones of mine to look at the stream (one
+of them the refused one). 164 today.
+
 ### Not done
 
-- **Alex's decision** on the demo surface.
 - The handoff's open question, whether LibreChat's saved agents can use a custom endpoint, is untested. A plain
   chat with the MCP server ticked does not need a saved agent.
 - What LibreChat does when the MCP server restarts under it was not tried.

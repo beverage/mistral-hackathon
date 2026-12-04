@@ -4,6 +4,7 @@ Plumbing for the Mistral × ClickHouse hackathon (Paris, 5 December 2026). The i
 proves the loop on one laptop so that Saturday's work is the idea, not the setup.
 
 `HANDOFF.md` holds the rules, the loop to prove, the milestones and the working rules. Read it first.
+`docs/handback.md` is where things stood on Friday evening: what broke, and what is left for Saturday, in order.
 
 ## What you need
 
@@ -176,7 +177,8 @@ uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "level fell 9 cm, a
 
 ## Chat surface (LibreChat)
 
-LibreChat can talk to Mistral Large 4 and call our three MCP tools. A chat can ask for a forecast and file a
+LibreChat is the demo surface (Alex, 4 December 2026). It can talk to Mistral Large 4 and call our three MCP
+tools. A chat can ask for a forecast and file a
 proposal; it cannot approve one. That stays with `hack.decide` in a terminal.
 
 | Piece | File | What it does |
@@ -220,8 +222,10 @@ proposal was stored as pending with `proposed_by = mcp`, and the answer took 32 
 - **The model in the chat does not see the cost table.** That is in the task text of `hack/agent.py`, not in the
   MCP tools. So a chat reasons about the level alone, and it is not the agent the backtest measured.
 - **The first word of each piece of the answer is missing** in the chat ("got the forecast" for "I got the
-  forecast"). It is already missing in LibreChat's own trace, so it is lost between Mistral's stream and
-  LibreChat, not on the screen. Not fixed.
+  forecast"). Mistral sends the last piece of its reasoning and the first piece of the answer in one streamed
+  delta, and LibreChat drops it. The reasoning cannot be switched off for this model. Not fixed; see
+  `docs/timings.md`, M6, for what is left to try.
+- The chat runs at the model's default reasoning effort (high); `hack/agent.py` uses low.
 - The model copied all 41 forecast figures into the proposal, which made that one call take 23 s.
 - No conversation titles are generated (`titleConvo: false`), so one message is one run.
 - Without `MISTRAL_API_KEY` in the shell that runs `up.sh`, LibreChat starts with no Mistral key. `up.sh` prints

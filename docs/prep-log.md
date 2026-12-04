@@ -128,6 +128,8 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - 14:43: Alex sent one chat message. Both tools ran, the proposal is pending, LibreChat's trace arrived. Three
   calls to Mistral Large 4.
 - Nothing was built for the chat beyond the wiring: the model there has no task text of ours and no cost table.
+- 14:47: Alex decided that LibreChat is the demo surface. No page of our own exists.
+- `docs/handback.md` written. The last commit of the day is tagged `pre-event`.
 
 ## Rebuild from an empty repo
 

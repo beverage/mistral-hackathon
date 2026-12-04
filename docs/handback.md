@@ -1,0 +1,121 @@
+# Hand-back, Friday 4 December 2026
+
+What `HANDOFF.md`, section 9, asks for. Written at 14:55, after milestones M0 to M6.
+
+**The loop runs on this laptop, end to end, once.** A series in ClickHouse, a Timestral forecast from SQL, Mistral
+Large 4 proposing one action, a pending proposal, a person's decision in a terminal, a dry run recorded, a trace
+in Langfuse. LibreChat is the demo surface. The backtest ran once on the held-back period under a committed
+pre-registration.
+
+**One step of that loop has not been done on a real proposal by a person: the approval.** The gate is proved by
+tests. Five proposals are pending, and nobody has yet looked at a trace in the Langfuse UI.
+
+## 1. Timings
+
+All of them are in `docs/timings.md`. The ones that shape Saturday:
+
+| What | Time |
+| --- | --- |
+| `./scripts/up.sh`, images cached, empty volumes | 68 to 84 s |
+| `./scripts/up.sh`, first time on a machine | 4 min 15 s; upstream warns of 20 min |
+| One forecast from SQL, 4,096 readings of history, 64 hours ahead | 0.5 to 0.6 s |
+| One agent run from `hack/agent.py`, low effort, with the cost table | 12 s median, 24 s longest |
+| One chat answer in LibreChat, default (high) effort | 32 s |
+| Recreating the LibreChat container | 19 s |
+| The held-back backtest, 185 forecasts and 47 agent runs | 11 min 50 s |
+| The same table again, from the kept answers | 2 s |
+| `uv run pytest`, 30 tests | 5 s |
+
+Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 tokens in and 45,487 out.
+
+## 2. What broke, and how it was fixed
+
+| Milestone | What broke | Fix |
+| --- | --- | --- |
+| M0 | Ports 3000, 8000 and 9090 were held by another project | That project was stopped. Check for port holders before `up.sh` on any machine |
+| M0 | Docker had 7.7 GiB; the new limit did not apply on "Apply & restart" | Quit Docker Desktop and start it again. It now has 15.6 GiB |
+| M0 | Four services published on all interfaces, not the two the handoff names | `compose/stack.override.yml` rebinds all four, with `ports: !override` |
+| M0 | An `OPENAI_API_KEY` in the shell went into the stack's `rag_api` container | `scripts/lib.sh` unsets every name the stack's `.env` defines |
+| M0 | The forecast repo serves TimesFM by default (non-commercial weights) | `scripts/lib.sh` always sets Timestral and refuses anything else |
+| Data | The API keeps 31 days; 16 October to 1 November was already gone | The station's history download has 15-minute readings since 2000 |
+| Data | The API and the history differ by 1 to 2 cm at some gauges | One source per series: the history. Kaub is identical in both |
+| M1 | The model service refuses more than 8,192 readings or 256 steps | Stay inside: 4,096 readings, 256 steps, which is 64 hours |
+| M2 | 9 of 15 first proposals were rejected: the last reading cited as a forecast | An `observed` label in the schema. Then 0 of 15 |
+| M2 | The same input gave different actions on different runs | One kept answer per decision time; a run is one sample |
+| M3 | Examples on the web are for version 1 of the MCP library; `FastMCP` is gone | `MCPServer`, with host and port passed to `run()` |
+| M3 | A SQL alias hid the column of the same name; `get_forecast` failed for a real client | Fixed, and a test on the real series covers it |
+| M3 | "Latest decision is approved" is true for a proposal with no decision at all | The gate counts rows: one approval, no rejection, no earlier run |
+| M4 | This Langfuse answers 404 on the old read endpoints | `/api/public/v2/observations` and `/api/public/v3/scores` |
+| M4 | Adding an event to a finished trace gave the trace a second root | The person's decision is a score on the trace |
+| M5 | The carrier's site refuses automated reading (HTTP 403) | The surcharge table was read in a browser and confirmed by Alex |
+| M5 | A failed call to Mistral could have been kept as the agent's answer | Such a run stops the backtest and nothing is stored |
+| M5 | Backtest proposals would have filled the list a person decides from | They go to a database of their own, `hack_backtest` |
+| M6 | The MCP library refused the LibreChat container's requests (HTTP 421) | The server allows the name `host.docker.internal` on its own port |
+
+**Broken and not fixed:**
+
+- **The first word of each piece of a chat answer is missing in LibreChat.** Mistral sends the end of its
+  reasoning and the start of its answer in one streamed delta, and LibreChat drops it. The reasoning cannot be
+  switched off. Two things are left to try: LibreChat's "disable streaming" switch, or a small pass-through that
+  mends that delta.
+- **The chat's model does not see the cost table**, so the chat is not the agent the backtest measured.
+- **The chat runs at high reasoning effort**; the measured agent uses low.
+
+**Not broken, but a result to state plainly:**
+
+- At 48 hours Timestral does not beat "tomorrow equals today" by the rule written down beforehand.
+- The agent captured 4% of the achievable gain.
+- The held-back period is used up for Kaub. Anything tuned from here on is not tested on unseen data.
+
+## 3. What is left for Saturday, in order
+
+**Before 10:30**
+
+1. **Do not pull images.** Six of the stack's images have floating tags (`docs/timings.md`, M0).
+2. Start Docker, then in a shell that has `MISTRAL_API_KEY`:
+   `uv run python -m hack.server` in one terminal, then `./scripts/up.sh`, then `./scripts/check.sh`.
+3. Pull the gauge readings: `uv run python -I scripts/pull_pegel.py`. This only saves files.
+4. If anything is committed before 10:30, move the tag: `git tag -f pre-event`.
+
+**At the opening**
+
+5. **Ask the hosts whether prior work is allowed.** The other open questions are in `HANDOFF.md`, section 8.
+   - If yes: say what was brought. `docs/prep-log.md` lists it with dates, and `pre-event` marks the line.
+   - If no: `docs/prep-log.md` ends with the steps to rebuild. The idea's own parts are `config/costs.toml`, the
+     catalogue and task text in `config/actions.toml`, `PREREG.md` and the held-back result.
+
+**Then, if the idea stays the Rhine at Kaub**
+
+6. **Decide whether to load Saturday's readings.** A chat forecasts from the newest reading in the database, now
+   3 December 22:30. Loading newer ones (`pull_pegel_history.py --accept-terms`, then
+   `load_series.py --held-back KAUB_W`) moves "now" forward. It should also make
+   `hack.backtest --held-back` cover more days than were pre-registered, with no agent answers for the new ones.
+   That was not tried. The printed result is safe in `docs/backtest-held-back.txt`.
+7. **Give the chat the task text and the cost table**, through a saved LibreChat agent or the MCP server's
+   instructions, so that the chat is the measured agent. Set its reasoning effort to low.
+8. **Work on the 4%.** The forecast missed two fast rises, and the agent followed the median. Leads: the
+   upstream gauges (Maxau, Worms, Mainz are loaded up to 15 October) as inputs, and a task text that weighs the
+   quantiles against the costs. Develop on readings up to 15 October only.
+9. **A new unseen test needs new data**: readings after 3 December, or another gauge, with its own
+   pre-registration written first.
+10. Mend the missing first word, if it matters for the demo.
+
+**For the demo**
+
+11. **Rehearse the approval once.** `uv run python -m hack.decide` lists the pending proposals;
+    `uv run python -m hack.decide p-55de096f approve` records a decision and a dry run. Then look at the trace
+    and its `human_decision` score in Langfuse. This is the one step no person has done yet.
+12. Say on stage that an approved action lands in a table and a readable message, and nothing else happens.
+
+## 4. Five lines for Alex's notes
+
+1. The loop runs on the laptop: `./scripts/up.sh`, `./scripts/check.sh`; forecast from SQL in 0.5 s, agent run
+   in 12 s, one LibreChat answer in 32 s; start `uv run python -m hack.server` before LibreChat.
+2. LibreChat is the demo surface: Mistral Large 4 plus our MCP server with three tools, none of which approves;
+   approval is `uv run python -m hack.decide` in a terminal, and I have not yet done it once myself.
+3. Backtest, pre-registered, 16 October to 1 December: Timestral beats "tomorrow equals today" at 24 hours
+   (8.5 against 11.0 cm) and shows no clear difference at 48 hours (17.2 against 19.8 cm).
+4. Decision layer: default 37,290, agent 37,095, hindsight 32,580 euros per 40' container; the agent captured 4%
+   of the achievable gain with no false alarm; the held-back period is used up for Kaub.
+5. Ask the hosts about prior work first (tag `pre-event`, list in `docs/prep-log.md`); known flaws: the chat
+   lacks the cost table and drops the first word of answers; do not pull images at the venue.

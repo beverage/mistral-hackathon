@@ -422,3 +422,69 @@ readings are better than 4,096 at 24 hours (−0.27 cm, interval −0.49 to −0
 - Layer 2: the default policy, the agent and perfect hindsight.
 - The block length of the bootstrap (5 days) is a judgement, not something tuned or tested.
 - The backtest traces have not been looked at in the Langfuse UI.
+
+## M5, second part. The policy layer (Friday 4 December 2026, 11:50 to 12:10)
+
+Not the done-test yet. The policy layer runs on the development period with a proposed band table.
+**Nothing has run on the held-back period.** `PREREG.md` stays a draft until Alex confirms the table.
+
+### Timings
+
+| What | Time | Notes |
+| --- | --- | --- |
+| Agent run at low effort with the cost table in its task text | 12.6 s median, 32.9 s longest | 29 runs; it was 4 to 6 s without the table |
+| One Mistral call in those runs | 5.9 s median, 27.4 s longest | two calls per run, none rejected |
+| Tokens per run, in / out | 2,767 / 934 | 1,962 / 522 without the table |
+| `hack.backtest --days 30 --until 2026-08-15 --agent`, first time | 7 min 9 s | 29 agent runs, forecasts from the cache |
+| The same again | 1.4 s | no model call |
+| Both layers for the development year, without the agent, from the cache | 4.0 s | the forecast layer alone took 3.5 s |
+| Held-back run with the agent, expected | about 12 min | 185 forecasts, 47 agent runs, about 94 calls |
+| `uv run pytest`, 29 tests | 4.7 s | 8 new ones |
+
+58 calls to Mistral Large 4 in this part: 80,267 input and 27,102 output tokens.
+
+### Result on the development period
+
+A check of the harness, **not evidence**. Costs in euros per 40' container under the proposed table.
+
+| Window | Decision times | Default | Agent | Hindsight | Achievable gain | Captured by the agent |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16 October 2025 to 13 October 2026 | 363 | 117,308 | not run | 110,663 | 6,645, on 59 days | not run |
+| 16 July to 13 August 2026 | 29 | 30,215 | 29,505 | 28,900 | 1,315, on 7 days | 710, which is 54% |
+
+In the 29-day window the agent chose to wait 4 times. Three of those saved money and one cost the same. It had
+no false alarm and no run without a valid proposal. It missed 4 of the 7 days on which waiting would have paid.
+
+### Surprises
+
+1. **Waiting rarely pays.** Over the development year, perfect hindsight beats "load today" on 59 of 363
+   mornings and by 5.7% of the total cost. Most of that is in July and August 2026, when the level crossed
+   several bands. A flat or falling river leaves nothing to gain: 1 to 13 October 2026 has no gain at all,
+   because every reading was below 25 cm, in the dearest band.
+2. **So the held-back result may be a small number on few days.** If the level sat in one band for most of the
+   47 days, the share captured rests on a handful of decisions, or is undefined. `PREREG.md` says what the table
+   prints in that case.
+3. **The cost table makes the agent slower.** A run went from about 5 s to 12.6 s at low effort, and output
+   tokens from 522 to 934 a run. Still far from the 30 s that would need Alex's decision under M2.
+4. **The carrier's pages refuse automated fetching** (HTTP 403). The table was read in Chrome instead. The
+   published tables fold away behind checkboxes, so the page's plain text does not contain them.
+5. **The carrier changed its table during 2026.** The notice of 16 July stops at 41 cm. The notice of
+   25 September adds bands down to below 25 cm, raises three middle bands and applies from 1 November. The
+   backtest uses the later table for the whole window; `PREREG.md` says so.
+6. **The notice's last line is ambiguous**: "30cm - 25cm" and then "From 25cm". It is read here as 25 cm and
+   above, and below 25 cm. It also says transport "cannot be guaranteed" at or below 80 cm at Kaub, which the
+   cost model ignores.
+7. **A day later is not always 24 hours later.** The loading day's level is read at 05:00 local time, which is
+   25 hours after the previous day's on 25 October 2026. `policies.days_later` works on the local clock.
+8. **A failed API call must not become an answer.** The agent's result now says whether a call to Mistral
+   failed. The backtest stops on that and keeps nothing, so the run can be made again; a model that produces
+   no valid proposal is kept and scored as the default.
+9. **The backtest's proposals would have flooded the approval list.** They go to their own database,
+   `hack_backtest`. `clickhouse.DB` is switched for the duration and switched back.
+
+### Not done
+
+- Nothing on the held-back period.
+- Alex has not confirmed the band table or the choice of the 40' column.
+- The agent was tried on one 29-day development window, once. How much its answers vary between runs was not
+  measured here.

@@ -174,33 +174,42 @@ uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "level fell 9 cm, a
 
 ## Backtest
 
-`PREREG.md` fixes what the backtest measures and what counts as better. **It is a draft until Alex has checked it.**
-Until it reads `Status: in force` and that version is committed, nothing can run on readings after 15 October 2026.
+`PREREG.md` fixes what the backtest measures and what counts as better. **It is a draft until Alex confirms the
+band table.** Until it reads `Status: in force` and that version is committed, nothing can run on readings after
+15 October 2026.
 
 ```bash
 uv run python -m hack.backtest
-uv run python -m hack.backtest --days 30
+uv run python -m hack.backtest --days 30 --until 2026-08-15 --agent --detail
 ```
 
 Both run on the development period, as a check of the harness. The first covers the year up to 13 October 2026:
-1,449 forecasts, about 13 minutes the first time and a few seconds after that. `--days 30` covers the last 30 days.
+1,449 forecasts, about 14 minutes the first time and a few seconds after that. The second covers the 30 days up to
+15 August, asks the agent on each morning (about 13 s a run) and prints one line per decision time.
 
-- **Layer 1 only so far.** Timestral's median against persistence ("tomorrow equals today") and drift, 6 to 60 hours
-  ahead: mean absolute error, pinball loss, and how often the outcome fell inside the 80% and 98% intervals. Layer 2
-  (default policy, agent, perfect hindsight) needs the cost model and is not built.
+| Layer | What it compares | Where |
+| --- | --- | --- |
+| 1. Forecast | Timestral's median against persistence ("tomorrow equals today") and drift, 6 to 60 hours ahead: mean absolute error, pinball loss, and how often the outcome fell inside the 80% and 98% intervals | `hack/backtest.py` |
+| 2. Decision | What three policies would have paid: the default action every day, the agent's proposal, perfect hindsight. Then the share of the achievable gain the agent captured, and its false alarms | `hack/policies.py` |
+
 - **Cut-off times** are 05:00, 11:00, 17:00 and 23:00 local time on every day whose 64-hour forecast window lies
-  within the data.
+  within the data. 05:00 is the decision time.
 - **"Beats" and "loses"** come from a 90% interval on the difference in error, from a bootstrap over blocks of five
   days. Anything else is "no clear difference".
-- **Forecasts are kept** in `data/cache/` (git-ignored), so printing the table again calls no model. Delete that
-  folder after reloading a series.
-- **Each run is one Langfuse trace** tagged `backtest`, with a span per forecast made.
+- **The cost model** is `config/costs.toml`: a surcharge per band of the level on the loading day. The agent's task
+  text states the same figures. The table in it is a published one, proposed and not yet confirmed by Alex.
+- **The agent is asked once per decision time**, and only with `--agent`. Its answers are kept in
+  `data/cache/agent/` and committed. Its proposals go to the database `hack_backtest`; nobody decides them.
+- **Forecasts are kept** in `data/cache/forecast/` (git-ignored), so printing the table again calls no model. Delete
+  that folder after reloading a series.
+- **Each run is one Langfuse trace** tagged `backtest`, with a span per forecast made. Each agent run is a trace of
+  its own with the same tag.
 
 The held-back run, once `PREREG.md` is in force:
 
 ```bash
 uv run python -I scripts/load_series.py --held-back
-uv run python -m hack.backtest --held-back
+uv run python -m hack.backtest --held-back --agent
 ```
 
 Both refuse while `PREREG.md` is a draft or has uncommitted changes. A plain `load_series.py` afterwards takes the

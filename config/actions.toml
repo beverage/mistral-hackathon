@@ -1,7 +1,7 @@
 # Flow-test catalogue. Three placeholder actions that prove the loop end to end.
-# Everything specific to an idea belongs in this file: the task the agent is
-# given and the actions it may propose. No costs here yet; the surcharge bands
-# come from Alex's notes (HANDOFF.md, section 7) and are not written from memory.
+# Everything specific to an idea belongs in this file and in costs.toml: the task
+# the agent is given, the actions it may propose, and what they cost.
+# wait_days is how many days after the decision the action is carried out.
 
 task = """
 A barge is due to load on the Rhine. Its draught, and so the cargo it can carry, is limited by the water level \
@@ -11,12 +11,15 @@ to load today or to postpone.
 
 [[action]]
 id = "load_today"
+wait_days = 0
 description = "Load today at the current water level."
 
 [[action]]
 id = "wait_1_day"
+wait_days = 1
 description = "Postpone loading by one day."
 
 [[action]]
 id = "wait_2_days"
+wait_days = 2
 description = "Postpone loading by two days."

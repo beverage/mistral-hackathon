@@ -92,6 +92,21 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - No call to Mistral. Layer 2 (the three policies) is not built: it needs the surcharge bands.
 - Generic harness. The decision logic and the cost model are still absent.
 
+**M5, second part. The policy layer of the backtest** (11:50 to 12:10)
+
+- Alex settled five points of `PREREG.md`: no waiting cost, "load today" as the default, reasoning effort `low`,
+  the drift baseline stays, 4,096 readings of history. The file is still a draft: the band table is not confirmed.
+- `config/costs.toml`: a **proposed** band table, copied from a carrier's published notice with its address, not
+  from memory. `hack/costs.py` reads it. `config/actions.toml` gained `wait_days` per action.
+  **These two config files are the idea-specific part.** If prior work is ruled out, delete `config/costs.toml`
+  and the task text.
+- `hack/policies.py`: the default policy, the agent and perfect hindsight, replayed over the decision times; the
+  agent's answers cached in `data/cache/agent/`; its proposals in a database of their own. `hack/agent.py` puts
+  the cost model into the task text. `tests/test_policies.py`: 8 tests on made-up levels and a made-up table.
+- Run on the development period only: the whole year without the agent, and 29 mornings in July and August 2026
+  with it. 58 calls to Mistral Large 4.
+- **Still nothing on the held-back period.**
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:
@@ -121,6 +136,11 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
    time with 4,096 readings of history, scored against the reading at each horizon. Baselines are the last
    reading, and the last reading plus the last 24 hours' change continued. Compare errors per cut-off time and
    bootstrap whole days in blocks of five for the interval. Write `PREREG.md` first.
+
+10. Backtest, policy layer: a cost per action from the level on the day the action is carried out (a table of
+    bands in a config file); the default action, the agent's action and the cheapest in hindsight at each 05:00
+    cut-off time; total cost per policy and (default minus agent) over (default minus hindsight). Ask the agent
+    once per time and keep the answer on disk.
 
 The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
 covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside

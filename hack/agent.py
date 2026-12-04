@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from langfuse import get_client, propagate_attributes
 from mistralai.client import Mistral
 
-from hack import catalogue, store, tools, tracing
+from hack import catalogue, costs, store, tools, tracing
 from hack.forecast import QUANTILES, last_reading
 
 # Pinned. mistral-large-latest is an alias and will move to the next model.
@@ -51,6 +51,15 @@ How to work:
 
 Quote figures exactly as get_forecast returned them. Never invent a figure.
 """
+
+
+def system_prompt() -> str:
+    """The task, what the actions cost (once config/costs.toml exists) and the catalogue."""
+    task, model = catalogue.task(), costs.load()
+    if model:
+        task += "\n\n" + costs.describe(model)
+    actions = "\n".join(f"- {action_id}: {description}" for action_id, description in catalogue.actions().items())
+    return SYSTEM_PROMPT.format(task=task, actions=actions)
 
 
 def tool_definitions() -> list[dict]:
@@ -136,11 +145,14 @@ def plain(message) -> dict:
 
 
 def loop(client: Mistral, series: str, asof: datetime, effort: str | None) -> dict:
-    """The conversation. Returns the id of the pending proposal (or an error), with what each step took."""
-    actions = "\n".join(f"- {action_id}: {description}" for action_id, description in catalogue.actions().items())
+    """The conversation. Returns the id of the pending proposal (or an error), with what each step took.
+
+    `failed_call` is set when a request to Mistral failed, as against the
+    model failing to produce a valid proposal: the first can be run again.
+    """
     latest = last_reading(series, asof)
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT.format(task=catalogue.task(), actions=actions)},
+        {"role": "system", "content": system_prompt()},
         {
             "role": "user",
             "content": f"Series {series}. It is {asof:%Y-%m-%d %H:%M} UTC. "
@@ -148,7 +160,8 @@ def loop(client: Mistral, series: str, asof: datetime, effort: str | None) -> di
         },
     ]
     result = {"series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "model": MODEL, "effort": effort or "default",
-              "proposal_id": None, "proposal": None, "error": None, "invalid": [], "calls": [], "forecast_s": 0.0}
+              "proposal_id": None, "proposal": None, "error": None, "failed_call": False, "invalid": [],
+              "calls": [], "forecast_s": 0.0}
     started = time.monotonic()
 
     for _ in range(MAX_TURNS):
@@ -167,7 +180,7 @@ def loop(client: Mistral, series: str, asof: datetime, effort: str | None) -> di
                     **({"reasoning_effort": effort} if effort else {}),
                 )
             except Exception as error:  # timeout, network, API refusal: the run fails, loudly
-                result["error"] = f"{type(error).__name__}: {str(error)[:300]}"
+                result["error"], result["failed_call"] = f"{type(error).__name__}: {str(error)[:300]}", True
                 generation.update(level="ERROR", status_message=result["error"])
                 break
             message = response.choices[0].message

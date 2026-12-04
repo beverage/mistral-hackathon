@@ -1,37 +1,42 @@
-"""Backtest, layer 1: Timestral against naive baselines over rolling cut-off times.
+"""The backtest: Timestral against naive baselines, then what each policy would have paid.
 
-    uv run python -m hack.backtest               # development period: a check of the harness
-    uv run python -m hack.backtest --held-back   # the pre-registered run
+    uv run python -m hack.backtest                       # development period: a check of the harness
+    uv run python -m hack.backtest --days 30 --agent     # its last 30 days, asking the agent too
+    uv run python -m hack.backtest --held-back --agent   # the pre-registered run
 
 PREREG.md fixes what is measured and what counts as better; the constants
 below are that file in code. The held-back readings reach the database only
 through `scripts/load_series.py --held-back`, which refuses until PREREG.md is
 in force.
 
-Forecasts are kept in data/cache/, so printing the table again calls no model.
-Each run is one Langfuse trace tagged `backtest`, with a span per forecast made.
+Layer 1, the forecast, is in this file. Layer 2, the three policies, is in
+hack/policies.py and needs the cost model in config/costs.toml.
 
-Layer 2 (the default policy, the agent, perfect hindsight) is not built yet.
+Forecasts and the agent's answers are kept in data/cache/, so printing the
+table again calls no model. --agent asks Mistral for the decision times that
+have no answer yet. Each run is one Langfuse trace tagged `backtest`, with a
+span per forecast made; each agent run is a trace of its own with the same tag.
 """
 import argparse
+import os
 import random
 import subprocess
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from langfuse import get_client, propagate_attributes
+from mistralai.client import Mistral
 
-from hack import forecast, tools, tracing
+from hack import costs, forecast, policies, tools, tracing
 from hack.cache import cached
 from hack.clickhouse import run
+from hack.policies import ZONE
 
 ROOT = Path(__file__).resolve().parent.parent
 
-ZONE = ZoneInfo("Europe/Berlin")
-CLOCK_HOURS = (5, 11, 17, 23)  # local time; 05:00 is when the level is read for the loading day
+CLOCK_HOURS = (5, 11, 17, 23)  # local time. The first is the decision time: when the level is read for the day
 HORIZONS_H = (6, 12, 24, 36, 48, 60)
 PRIMARY_H = (24, 48)
 STEPS = 256  # 64 hours, the longest forecast the model service gives
@@ -178,20 +183,33 @@ def main() -> int:
                         help="the pre-registered run on readings after 15 October 2026")
     parser.add_argument("--days", type=int,
                         help="development period only: the last DAYS days of it, not the whole year")
+    parser.add_argument("--until", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="development period only: end the window on this day, with --days")
+    parser.add_argument("--agent", action="store_true",
+                        help="ask the agent at every decision time that has no answer yet; this calls Mistral")
+    parser.add_argument("--detail", action="store_true", help="also print one line per decision time")
     args = parser.parse_args()
-    if args.held_back and (args.days or args.series != "KAUB_W"):
-        parser.error("PREREG.md fixes the held-back run: KAUB_W, the whole window. --days and --series do not apply.")
+    if args.held_back and (args.days or args.until or args.series != "KAUB_W"):
+        parser.error("PREREG.md fixes the held-back run: KAUB_W, the whole window. No --days, --until or --series.")
+    if args.until and not args.days:
+        parser.error("--until needs --days.")
+    if args.agent and not args.held_back and not args.days:
+        parser.error("--agent over the whole development year is about 700 calls to Mistral. Give --days as well.")
+    if args.agent and not os.environ.get("MISTRAL_API_KEY"):
+        parser.error("--agent needs MISTRAL_API_KEY in the environment or in .env.")
 
     status, commit = prereg()
     if args.held_back and (status != "in force" or "uncommitted" in commit or commit == "not committed"):
         print(f"REFUSED: PREREG.md must be in force and committed first. It is: {status} ({commit}).",
               file=sys.stderr)
         return 2
-    first_day = HELD_BACK_FIRST if args.held_back else DEV_FIRST
+    first_day, last = HELD_BACK_FIRST if args.held_back else DEV_FIRST, DEV_END
+    if args.until:  # never past the development period
+        last = min(DEV_END, datetime(args.until.year, args.until.month, args.until.day, 21, 45))
     if args.days:
-        first_day = DEV_END.date() - timedelta(days=args.days)
+        first_day = last.date() - timedelta(days=args.days)
     start = datetime(first_day.year, first_day.month, first_day.day) - timedelta(days=2)
-    values = readings(args.series, start, datetime(2100, 1, 1) if args.held_back else DEV_END)
+    values = readings(args.series, start, datetime(2100, 1, 1) if args.held_back else last)
     if not values or (args.held_back and max(values) <= DEV_END):
         print("ERROR: the readings are not in the database. For the held-back period: "
               "uv run python -I scripts/load_series.py --held-back", file=sys.stderr)
@@ -200,15 +218,15 @@ def main() -> int:
     days = sorted({day for day, _ in origins})
     period = "held-back period" if args.held_back else "development period: a check of the harness, not evidence"
 
-    print(f"Backtest, layer 1: {args.series}, {period}")
+    print(f"Backtest: {args.series}, {period}")
     print(f"PREREG.md: {status} ({commit})")
     print(f"{len(origins)} cut-off times, {origins[0][1]:%Y-%m-%d %H:%M} to {origins[-1][1]:%Y-%m-%d %H:%M} UTC, "
           f"readings up to {max(values):%Y-%m-%d %H:%M} UTC. Each forecast: {tools.CONTEXT} readings of history, "
           f"{STEPS} steps ahead, {forecast.MODEL}.")
 
     started, made, scored = time.monotonic(), 0, []
-    with propagate_attributes(trace_name="backtest-forecast",
-                              tags=["backtest", "held-back" if args.held_back else "development"]), \
+    tag = "held-back" if args.held_back else "development"
+    with propagate_attributes(trace_name="backtest-forecast", tags=["backtest", tag]), \
          get_client().start_as_current_observation(
              name="backtest-forecast", as_type="span",
              input={"series": args.series, "period": period, "cut_offs": len(origins),
@@ -229,11 +247,21 @@ def main() -> int:
         root.update(output={"forecasts_made": made, "from_cache": len(origins) - made, "table": table})
         trace_id = tracing.current_trace_id()
     dropped = len(origins) * len(HORIZONS_H) - sum(line["n"] for line in table)
-    print(f"{made} forecasts made in {time.monotonic() - started:.0f} s, {len(origins) - made} from the cache. "
-          f"{dropped} comparisons dropped for a missing reading.")
+    print(f"\nLayer 1: the forecast. {made} forecasts made in {time.monotonic() - started:.0f} s, "
+          f"{len(origins) - made} from the cache. {dropped} comparisons dropped for a missing reading.")
     show(table)
-    print("\nLayer 2 (default policy, agent, perfect hindsight): not built yet. It needs the cost model.")
     print(f"trace: {tracing.trace_url(trace_id)}")
+
+    print("\nLayer 2: the decision")
+    model = costs.load()
+    if model is None:
+        print("Not run: there is no cost model yet (config/costs.toml).")
+    else:
+        decisions = origins[::len(CLOCK_HOURS)]  # the first cut-off time of each day
+        client = Mistral(api_key=os.environ["MISTRAL_API_KEY"]) if args.agent else None
+        proposed = policies.proposals(client, args.series, decisions, tag, ask=args.agent)
+        rows = policies.replay(values, decisions, model, proposed)
+        policies.show(rows, policies.summarise(rows), model["unit"], args.detail)
     tracing.flush()
     return 0
 

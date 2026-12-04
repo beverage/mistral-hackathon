@@ -1,0 +1,47 @@
+# Cost model for the flow test: the low-water surcharge by Kaub level.
+#
+# PROPOSED. Alex has not confirmed that this is the table to use (PREREG.md, section 9).
+#
+# Source: Hapag-Lloyd customer notice "Rhine River: Additional Low Water Surcharge Levels Introduced" of
+# 25 September 2026, table "Kaub levels (all terminals south of Koblenz, Lauterbourg, Strasbourg and
+# Ottmarsheim)", values in euros, applying from 1 November 2026. Read on 4 December 2026 at
+# https://www.hapag-lloyd.com/en/services-information/news/2026/09/here-s-an-update-on-the-rhine-river-low-water-surcharge0.html
+#
+# The notice, as published (20' container / 40' container):
+#   150cm - 131cm    40 /   50        80cm - 71cm   300 /  380        40cm - 31cm   1075 / 1280
+#   130cm - 111cm    55 /   75        70cm - 61cm   400 /  480        30cm - 25cm   1200 / 1280
+#   110cm - 101cm    84 /  111        60cm - 51cm   550 /  645        From 25cm     1350 / 1350
+#   100cm - 91cm    112 /  149        50cm - 41cm   775 /  930
+#    90cm - 81cm    152 /  200
+#
+# Read here as: no surcharge above 150 cm, and "From 25cm" as below 25 cm. The notice also says that transport
+# cannot be guaranteed at or below 80 cm at Kaub. It does not say at what time of day the level is read; 05:00 on
+# the loading day is from HANDOFF.md, section 7.
+
+unit = "EUR per 40' container"
+default_action = "load_today"
+waiting_cost_per_day = 0
+
+rule = """
+Loading on a day costs the low-water surcharge for the Kaub level read at 05:00 local time on that day. \
+Waiting costs nothing in itself. 05:00 local time is the time of day of the last reading you are given, so the \
+readings that set tomorrow's cost and the day after's are 24 and 48 hours after it.
+"""
+
+# One band per line of the notice, the 40' column. A level belongs to the highest band whose from_cm it reaches.
+# The lowest band takes every level below the one above it, whatever its from_cm.
+band = [
+    { from_cm = 151, surcharge = 0 },
+    { from_cm = 131, surcharge = 50 },
+    { from_cm = 111, surcharge = 75 },
+    { from_cm = 101, surcharge = 111 },
+    { from_cm = 91, surcharge = 149 },
+    { from_cm = 81, surcharge = 200 },
+    { from_cm = 71, surcharge = 380 },
+    { from_cm = 61, surcharge = 480 },
+    { from_cm = 51, surcharge = 645 },
+    { from_cm = 41, surcharge = 930 },
+    { from_cm = 31, surcharge = 1280 },
+    { from_cm = 25, surcharge = 1280 },
+    { from_cm = -1000, surcharge = 1350 },
+]

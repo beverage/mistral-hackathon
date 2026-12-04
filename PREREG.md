@@ -3,7 +3,7 @@
 Status: DRAFT, not in force
 
 What the backtest will measure and how, written before anything runs on the held-back period. It comes into force
-when Alex has checked it, the open items in section 9 are filled in, the status line above reads `in force`, and
+when Alex has checked it, the open item in section 9 is filled in, the status line above reads `in force`, and
 that version is committed. `scripts/load_series.py --held-back` refuses to load the held-back readings before then.
 
 Drafted Friday 4 December 2026, about 11:15, by Claude. At that time no forecast had been made from any time after
@@ -66,7 +66,8 @@ persistence. Drift takes its place as the second baseline. On development data i
 ahead and loses beyond that.
 
 **Horizons.** 6, 12, 24, 36, 48 and 60 hours after the cut-off time. 24 and 48 hours are the primary ones: from a
-05:00 cut-off they are the readings that set the cost of waiting one or two days.
+05:00 cut-off they are the readings that set the cost of waiting one or two days. (Across the clock change of
+25 October those readings are 25 and 49 hours on. Layer 2 uses the 05:00 readings themselves.)
 
 **Metrics, per horizon, over all 185 cut-off times.**
 
@@ -90,24 +91,31 @@ those words. The comparison with drift is reported the same way and is secondary
 
 ## 6. Layer 2: the decision
 
-Not final. It needs the figures in section 9.
+Not final. The band table is proposed and waits for Alex (section 9).
 
 - **Decision times.** The 47 cut-off times at 05:00. Each is treated as a separate loading decision.
 - **Actions.** The catalogue in `config/actions.toml`: load today, wait one day, wait two days.
-- **Cost model.** Loading on a given day costs the surcharge of the band that holds the Kaub level read at 05:00
-  local on that day, plus a waiting cost for each day waited. Bands and waiting cost are in a config file, and the
-  agent's task text states the same figures.
+- **Cost model.** `config/costs.toml`. Loading on a given day costs the surcharge of the band that holds the Kaub
+  level read at 05:00 local on that day. Waiting itself costs nothing. The agent's task text states the same
+  bands and figures.
+- **Band table (proposed).** Hapag-Lloyd's customer notice of 25 September 2026, table "Kaub levels", the column
+  for a 40' container, in euros. No surcharge above 150 cm, 50 at 150 to 131 cm, rising to 1,350 below 25 cm. The
+  full table and its address are in `config/costs.toml`. The notice says the table applies from 1 November 2026.
+  The backtest uses it for the whole window, 16 to 31 October included, because the carrier's earlier table had no
+  figures below 41 cm.
 - **Policies.**
 
 | Policy | Action at each decision time |
 | --- | --- |
 | Default | Load today |
-| Agent | The action in the proposal that one run of `hack.agent` stores: Mistral Large 4 (`mistral-large-4`), the committed prompt and tools, Timestral's forecast as of the decision time |
+| Agent | The action in the proposal that one run of `hack.agent` stores: Mistral Large 4 (`mistral-large-4`) at reasoning effort `low`, the committed prompt and tools, Timestral's forecast as of the decision time |
 | Perfect hindsight | The cheapest of the three given the levels that were then read; the earliest one on a tie |
 
-- **One run per decision time.** No rerun to get a different answer. Responses are cached, so printing the table
-  again makes no new call. A run that ends without a valid proposal is scored as the default action and counted.
-  Every run is traced in Langfuse with the tag `backtest`.
+- **One run per decision time.** No rerun to get a different answer. A run that ends without a valid proposal is
+  scored as the default action and counted. A run stopped by a failed call to Mistral is not an answer and is made
+  again. Answers are kept in `data/cache/agent/` and committed, so printing the table again makes no new call.
+- **Nothing is approved.** The backtest's proposals go to a database of their own (`hack_backtest`). Nobody
+  decides them and nothing runs. Every run is traced in Langfuse with the tag `backtest`.
 - **Report.** Total cost under each policy. Achievable gain: default minus hindsight. Captured: default minus
   agent. The share captured is the second divided by the first; days on which the agent waited and paid more than
   loading that day would have cost count against it. Those days are also listed as false alarms, with their number
@@ -123,7 +131,10 @@ Not final. It needs the figures in section 9.
 - The API pull in `data/raw/` covers 2 November to 3 December and is committed. It and the history download were
   checked for timestamps, gaps, nulls and duplicates, and compared with each other reading by reading.
 - No forecast was made from a held-back time, no held-back reading was loaded into ClickHouse, and no prompt,
-  threshold or setting was chosen with held-back data. The agent's prompt was tried on 4 to 8 October only.
+  threshold or setting was chosen with held-back data. The agent's prompt was tried on 4 to 8 October, and with
+  the cost table on 16 July to 13 August 2026.
+- The band table was published on 25 September 2026, before the held-back period. It was picked on 4 December
+  without any held-back level being looked at, but with the three levels above known.
 
 Two things are not known:
 
@@ -135,20 +146,26 @@ Two things are not known:
 ## 8. Not covered
 
 - Other gauges, other series, covariates, coarser steps or horizons beyond 64 hours.
-- Whether the surcharge bands and the waiting cost describe any real operator's costs.
+- Whether the surcharge bands describe any real shipper's costs. With no cost of waiting, the only way waiting
+  can lose is the level falling into a dearer band.
 - More than one sample of the agent per decision time.
 
-## 9. Open until Alex fills them in
+## 9. Settled by Alex, and what is still open
 
-1. The surcharge band table, from Alex's notes. It must not be written from memory.
-2. The waiting cost per day, or zero.
-3. Whether "load today" is the default policy.
-4. The agent's reasoning effort for the backtest. Proposed: `low`, the setting a live demo would use.
-5. Whether the drift baseline stays.
-6. Whether the history stays at 4,096 readings. On the 05:00 cut-off times of the development year, 8,192 readings
-   (the most the model service takes) gave a mean absolute error about 0.3 cm lower at 24 hours and 0.5 cm lower
-   at 48 hours, on errors of 6 and 13 cm. The second difference is within chance by the rule above. Proposed: keep
-   4,096, the setting every earlier milestone used.
+Settled on Friday 4 December 2026, about 11:50, before anything ran on the held-back period:
+
+| Item | Decision |
+| --- | --- |
+| Waiting cost per day | Zero |
+| Default policy | Load today |
+| Agent's reasoning effort in the backtest | `low` |
+| Drift baseline | Stays |
+| History handed to Timestral | 4,096 readings. 8,192 was about 0.3 cm better at 24 hours on development data and was not taken |
+
+Still open:
+
+1. Alex's confirmation of the band table in section 6, or another table from a published source or his notes.
+   None may be written from memory.
 
 ## 10. Changes after this is in force
 

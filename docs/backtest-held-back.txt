@@ -1,0 +1,86 @@
+Backtest: KAUB_W, held-back period
+PREREG.md: in force (10d4d47)
+185 cut-off times, 2026-10-16 03:00 to 2026-12-01 04:00 UTC, readings up to 2026-12-03 21:30 UTC. Each forecast: 4096 readings of history, 256 steps ahead, timestral-209m.
+
+Layer 1: the forecast. 185 forecasts made in 97 s, 0 from the cache. 0 comparisons dropped for a missing reading.
+
+Mean absolute error, cm. Timestral against a baseline: the difference with its 90% interval. Below zero is better.
+horizon     n  persistence   drift  Timestral   against persistence                        against drift
+   6 h    185         3.30    2.56       2.00    -1.30 (-1.93 to -0.74)  beats              -0.56 (-0.82 to -0.31)  beats
+  12 h    185         6.11    5.06       4.07    -2.04 (-3.27 to -0.96)  beats              -0.99 (-1.50 to -0.48)  beats
+  24 h*   185        11.02   10.09       8.46    -2.56 (-4.64 to -0.71)  beats              -1.63 (-2.99 to -0.12)  beats
+  36 h    185        15.57   15.55      13.01    -2.56 (-5.77 to -0.17)  beats              -2.54 (-4.91 to +0.48)  no clear difference
+  48 h*   185        19.84   20.61      17.16    -2.69 (-6.80 to +0.56)  no clear difference  -3.45 (-6.92 to +1.24)  no clear difference
+  60 h    185        24.09   25.31      21.04    -3.05 (-7.63 to +0.81)  no clear difference  -4.26 (-9.21 to +2.10)  no clear difference
+* primary horizons
+
+Pinball loss (mean over the levels 0.1, 0.5, 0.9; a baseline's is half its absolute error) and how often the outcome was inside Timestral's intervals.
+horizon  persistence   drift  Timestral  inside 80%  inside 98%
+   6 h          1.65    1.28       0.64        77%        98%
+  12 h          3.06    2.53       1.37        78%        97%
+  24 h          5.51    5.05       2.87        76%        97%
+  36 h          7.79    7.78       4.46        68%        95%
+  48 h          9.92   10.31       6.00        65%        94%
+  60 h         12.05   12.65       7.53        65%        91%
+trace: http://localhost:3000/project/proj-b2d63f09f64b6363/traces/97b82b03e15be61f662206f998ac5248
+
+Layer 2: the decision
+
+Cost of each policy over 47 decision times, in EUR per 40' container.
+policy                               total
+default (load_today)                37,290
+agent (mistral-large-4, low)        37,095
+perfect hindsight                   32,580
+Achievable gain (default minus hindsight): 4,710, on 14 of 47 decision times.
+Captured by the agent (default minus agent): 195. Share of the achievable gain: 4%.
+The agent chose to wait 6 times. False alarms (it waited and paid more than loading that day): 0, costing 0, already counted above.
+Runs without a valid proposal, scored as the default: 0.
+
+decision day level +0d   cost level +1d   cost level +2d   cost  hindsight    agent
+2026-10-16          11   1350        12   1350        10   1350  load_today   load_today
+2026-10-17          12   1350        10   1350        10   1350  load_today   load_today
+2026-10-18          10   1350        10   1350        21   1350  load_today   load_today
+2026-10-19          10   1350        21   1350        18   1350  load_today   load_today
+2026-10-20          21   1350        18   1350        19   1350  load_today   wait_2_days
+2026-10-21          18   1350        19   1350        28   1280  wait_2_days  load_today
+2026-10-22          19   1350        28   1280        23   1350  wait_1_day   load_today
+2026-10-23          28   1280        23   1350        26   1280  load_today   load_today
+2026-10-24          23   1350        26   1280        52    645  wait_2_days  load_today
+2026-10-25          26   1280        52    645        56    645  wait_1_day   load_today
+2026-10-26          52    645        56    645        55    645  load_today   load_today
+2026-10-27          56    645        55    645        58    645  load_today   load_today
+2026-10-28          55    645        58    645        45    930  load_today   load_today
+2026-10-29          58    645        45    930        35   1280  load_today   load_today
+2026-10-30          45    930        35   1280        25   1280  load_today   load_today
+2026-10-31          35   1280        25   1280        19   1350  load_today   load_today
+2026-11-01          25   1280        19   1350        18   1350  load_today   load_today
+2026-11-02          19   1350        18   1350        23   1350  load_today   load_today
+2026-11-03          18   1350        23   1350        18   1350  load_today   wait_2_days
+2026-11-04          23   1350        18   1350        20   1350  load_today   load_today
+2026-11-05          18   1350        20   1350        21   1350  load_today   wait_2_days
+2026-11-06          20   1350        21   1350         8   1350  load_today   load_today
+2026-11-07          21   1350         8   1350        11   1350  load_today   load_today
+2026-11-08           8   1350        11   1350        15   1350  load_today   load_today
+2026-11-09          11   1350        15   1350        17   1350  load_today   wait_1_day
+2026-11-10          15   1350        17   1350        32   1280  wait_2_days  wait_2_days
+2026-11-11          17   1350        32   1280        63    480  wait_2_days  load_today
+2026-11-12          32   1280        63    480        73    380  wait_2_days  load_today
+2026-11-13          63    480        73    380        59    645  wait_1_day   load_today
+2026-11-14          73    380        59    645        60    645  load_today   load_today
+2026-11-15          59    645        60    645        62    480  wait_2_days  load_today
+2026-11-16          60    645        62    480        86    200  wait_2_days  load_today
+2026-11-17          62    480        86    200       113     75  wait_2_days  load_today
+2026-11-18          86    200       113     75       135     50  wait_2_days  wait_1_day
+2026-11-19         113     75       135     50       166      0  wait_2_days  load_today
+2026-11-20         135     50       166      0       210      0  wait_1_day   load_today
+2026-11-21         166      0       210      0       223      0  load_today   load_today
+2026-11-22         210      0       223      0       222      0  load_today   load_today
+2026-11-23         223      0       222      0       233      0  load_today   load_today
+2026-11-24         222      0       233      0       235      0  load_today   load_today
+2026-11-25         233      0       235      0       204      0  load_today   load_today
+2026-11-26         235      0       204      0       182      0  load_today   load_today
+2026-11-27         204      0       182      0       163      0  load_today   load_today
+2026-11-28         182      0       163      0       146     50  load_today   load_today
+2026-11-29         163      0       146     50       129     75  load_today   load_today
+2026-11-30         146     50       129     75       119     75  load_today   load_today
+2026-12-01         129     75       119     75       112     75  load_today   load_today

@@ -488,3 +488,99 @@ no false alarm and no run without a valid proposal. It missed 4 of the 7 days on
 - Alex has not confirmed the band table or the choice of the 40' column.
 - The agent was tried on one 29-day development window, once. How much its answers vary between runs was not
   measured here.
+
+## M5, third part. The held-back run (Friday 4 December 2026, 12:40 to 13:10)
+
+Done-test met: `uv run python -m hack.backtest --held-back` prints one table with the baselines, Timestral and
+the three policies. It ran once, under `PREREG.md` as committed in `10d4d47`. The printed result is in
+`docs/backtest-held-back.txt`.
+
+### Timings
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `load_series.py --held-back KAUB_W` | not timed | 944,055 rows (a plain load of one series took 3.5 s); the other seven series still end on 15 October |
+| The whole held-back run | 11 min 50 s | 12:39:43 to 12:51:33 |
+| 185 forecasts | 97 s | 0.52 s each |
+| 47 agent runs | 610 s | 12.3 s median, 24.1 s longest |
+| One Mistral call in those runs | 5.4 s median, 16.9 s longest | 95 calls: one run had a proposal rejected and sent it again |
+| The table again, from the cache | 2.0 s | no model call; identical output |
+
+95 calls to Mistral Large 4: 134,360 input and 45,487 output tokens.
+
+### Result, layer 1: the forecast
+
+16 October to 1 December 2026, 185 cut-off times. Mean absolute error in cm; the difference is Timestral minus
+persistence, with its 90% interval.
+
+| Horizon | Persistence | Drift | Timestral | Difference | Verdict | Inside 80% | Inside 98% |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 6 h | 3.30 | 2.56 | 2.00 | −1.30 (−1.93 to −0.74) | beats | 77% | 98% |
+| 12 h | 6.11 | 5.06 | 4.07 | −2.04 (−3.27 to −0.96) | beats | 78% | 97% |
+| **24 h** | 11.02 | 10.09 | 8.46 | −2.56 (−4.64 to −0.71) | **beats** | 76% | 97% |
+| 36 h | 15.57 | 15.55 | 13.01 | −2.56 (−5.77 to −0.17) | beats | 68% | 95% |
+| **48 h** | 19.84 | 20.61 | 17.16 | −2.69 (−6.80 to +0.56) | **no clear difference** | 65% | 94% |
+| 60 h | 24.09 | 25.31 | 21.04 | −3.05 (−7.63 to +0.81) | no clear difference | 65% | 91% |
+
+- **At 24 hours Timestral beats "tomorrow equals today".** Its error is 8.5 cm against 11.0 cm.
+- **At 48 hours Timestral does not beat "tomorrow equals today"** by the rule written down beforehand. Its error
+  is lower, 17.2 cm against 19.8 cm, but the interval on the difference includes zero.
+- Against drift it beats at 6, 12 and 24 hours and shows no clear difference from 36 hours on.
+- **Its intervals are too narrow beyond a day.** The 80% interval held the outcome 65% of the time at 48 and
+  60 hours, and the 98% interval 91% to 94%. On the development year both were close to what they claim.
+- Pinball loss is lower than persistence's at every horizon (2.87 against 5.51 at 24 hours, 6.00 against 9.92
+  at 48). No interval was pre-registered for it.
+
+### Result, layer 2: the decision
+
+47 decision times at 05:00, costs in euros per 40' container.
+
+| Policy | Total cost |
+| --- | --- |
+| Default (load today) | 37,290 |
+| Agent (Mistral Large 4, low effort) | 37,095 |
+| Perfect hindsight | 32,580 |
+
+- Achievable gain: 4,710, on 14 of the 47 mornings.
+- **The agent captured 195 of it, which is 4%.**
+- It chose to wait 6 times. Two of those saved money (70 and 125) and four cost the same. No false alarm, and
+  no run without a valid proposal.
+- It loaded on 12 of the 14 mornings on which waiting would have paid.
+
+### Why the agent captured so little (looked at afterwards, not pre-registered)
+
+- **The forecast did not see the rises.** All but 140 of the 4,710 was in two rises of the river, 24 to
+  25 October and 10 to 20 November. On 11 November the level was 17 cm and the 48-hour forecast had a median of 18.5 cm and a 90%
+  quantile of 34 cm; the reading was 63 cm. On 17 November: median 54 cm, 90% quantile 74 cm, reading 113 cm.
+  A model that sees only the Kaub series cannot know that rain has fallen upstream.
+- **The agent followed the median.** Its reasons on those mornings say that the median stays in the same band or
+  a dearer one, so waiting offers no expected saving. That is consistent with what it was shown.
+- **It did not use the fact that waiting was free.** Below 25 cm the surcharge cannot get worse, so waiting
+  could not lose, and the upper quantiles reached a cheaper band on some of those mornings. It still proposed
+  loading.
+
+These three points are leads for Saturday (upstream gauges as covariates, a task text that weighs the quantiles
+against the costs). They may be developed on readings up to 15 October only. The held-back period is used up
+for this series: anything tuned after looking at this result is no longer tested on unseen data.
+
+### Surprises
+
+1. **The run went through at the first attempt.** No failed call, no dropped comparison, 185 cut-off times and
+   47 decision times as `PREREG.md` said.
+2. **The forecast result is mixed, not bad.** Timestral's error is lower than persistence's at every horizon,
+   by 2.6 to 3.1 cm from 24 hours on, but 47 days are too few to call the difference at 48 and 60 hours.
+3. **Coverage beyond a day is lower than the development year's average.** 83% inside the 80% interval at
+   48 hours there, 65% here. Single months of the development year went as low as 63%, so this is inside what
+   was already seen: the window held two fast rises.
+4. **Waiting paid more often here than in the development year**: on 14 of 47 mornings against 59 of 363, and
+   the achievable gain was 12.6% of the default cost against 5.7%.
+5. **The MCP server's "now" has moved.** `hack/server.py` forecasts from the last reading in the database, which
+   for Kaub is now 3 December 22:30 local. A plain `load_series.py` would move it back to 15 October.
+
+### Not done
+
+- The backtest traces have not been looked at in the Langfuse UI. Through the API: 47 `agent-run` traces carry
+  the tags `backtest` and `held-back`, and the forecast run is trace `97b82b03...`.
+- One sample of the agent per morning. How much the 4% would move with another sample is not known.
+- No second series, so no second held-back test is available without new data.
+

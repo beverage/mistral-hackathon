@@ -174,9 +174,24 @@ uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "level fell 9 cm, a
 
 ## Backtest
 
-`PREREG.md` fixes what the backtest measures and what counts as better. **It is a draft until Alex confirms the
-band table.** Until it reads `Status: in force` and that version is committed, nothing can run on readings after
-15 October 2026.
+`PREREG.md` fixes what the backtest measures and what counts as better. It has been in force since
+4 December 2026 (commit `10d4d47`), and the held-back run was made once under it. The result:
+
+| | On the held-back period, 16 October to 1 December 2026 |
+| --- | --- |
+| Forecast, 24 hours ahead | Timestral beats "tomorrow equals today": 8.5 cm mean error against 11.0 cm |
+| Forecast, 48 hours ahead | No clear difference: 17.2 cm against 19.8 cm, and the interval on the difference includes zero |
+| Decision | Default 37,290, agent 37,095, perfect hindsight 32,580 (EUR per 40' container, 47 mornings). The agent captured 4% of the achievable gain, with no false alarm |
+
+The printed tables are in `docs/backtest-held-back.txt`; the reading of them is in `docs/timings.md`. **The
+held-back period is used up for this series.** Develop on readings up to 15 October only, which is what the
+commands without `--held-back` do.
+
+```bash
+uv run python -m hack.backtest --held-back --detail
+```
+
+This prints the held-back table again from the kept answers, in about 2 s, with no call to any model.
 
 ```bash
 uv run python -m hack.backtest
@@ -196,8 +211,9 @@ Both run on the development period, as a check of the harness. The first covers 
   within the data. 05:00 is the decision time.
 - **"Beats" and "loses"** come from a 90% interval on the difference in error, from a bootstrap over blocks of five
   days. Anything else is "no clear difference".
-- **The cost model** is `config/costs.toml`: a surcharge per band of the level on the loading day. The agent's task
-  text states the same figures. The table in it is a published one, proposed and not yet confirmed by Alex.
+- **The cost model** is `config/costs.toml`: a surcharge per band of the level on the loading day, from a carrier's
+  published notice. The agent's task text states the same figures. Changing it changes the agent's prompt, so
+  the kept answers no longer match and `--agent` would ask again.
 - **The agent is asked once per decision time**, and only with `--agent`. Its answers are kept in
   `data/cache/agent/` and committed. Its proposals go to the database `hack_backtest`; nobody decides them.
 - **Forecasts are kept** in `data/cache/forecast/` (git-ignored), so printing the table again calls no model. Delete
@@ -205,15 +221,15 @@ Both run on the development period, as a check of the harness. The first covers 
 - **Each run is one Langfuse trace** tagged `backtest`, with a span per forecast made. Each agent run is a trace of
   its own with the same tag.
 
-The held-back run, once `PREREG.md` is in force:
+How the held-back run was made:
 
 ```bash
-uv run python -I scripts/load_series.py --held-back
-uv run python -m hack.backtest --held-back --agent
+uv run python -I scripts/load_series.py --held-back KAUB_W
+uv run python -m hack.backtest --held-back --agent --detail
 ```
 
-Both refuse while `PREREG.md` is a draft or has uncommitted changes. A plain `load_series.py` afterwards takes the
-held-back readings out of the database again.
+Both refuse if `PREREG.md` is not in force or has uncommitted changes. The database now holds the Kaub level up to
+3 December; a plain `load_series.py` takes the held-back readings out again.
 
 ## Upstream repos
 

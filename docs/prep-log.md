@@ -107,6 +107,16 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
   with it. 58 calls to Mistral Large 4.
 - **Still nothing on the held-back period.**
 
+**M5, third part. The held-back run** (12:40 to 13:10)
+
+- Alex confirmed the band table. `PREREG.md` went into force in commit `10d4d47`, before any held-back reading
+  was loaded.
+- The held-back Kaub readings were loaded and the backtest ran once: 185 forecasts, 47 agent runs, 95 calls to
+  Mistral Large 4. Output in `docs/backtest-held-back.txt`, the agent's answers in `data/cache/agent/`.
+- No code changed for this part.
+- **The held-back period is now used up for this series.** If the idea on Saturday keeps Kaub, a new unseen
+  test needs new data: readings after 3 December, or a different gauge with its own pre-registration.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:

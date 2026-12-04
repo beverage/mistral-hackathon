@@ -45,6 +45,11 @@ wait_http() { # wait_http <url> <timeout seconds>
 step "forecast stack ($TIMESERIES_MODEL)" \
   forecast_compose up --build -d --wait --wait-timeout 1200
 
+# LibreChat gets the Mistral key from this shell (compose/stack.override.yml).
+if [ -z "${MISTRAL_API_KEY:-}" ]; then
+  echo "NOTE: MISTRAL_API_KEY is not set in this shell. LibreChat will have no Mistral key." >&2
+fi
+
 # No --wait here: the stack has a one-shot container that exits when done.
 step "agentic data stack" stack_compose up -d
 

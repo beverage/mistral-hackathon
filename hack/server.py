@@ -5,6 +5,9 @@
 There is no tool here that approves, rejects or executes. A person decides
 with `python -m hack.decide`.
 
+LibreChat runs in a container and reaches this server as
+http://host.docker.internal:8765/mcp (config/librechat.yaml).
+
 Each tool call is a Langfuse trace of its own; nothing here ties the calls of
 one conversation together.
 
@@ -16,11 +19,21 @@ from datetime import datetime
 
 from langfuse import get_client
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 
 from hack import catalogue, store, tools
 from hack.forecast import last_reading
 
 HOST, PORT = "127.0.0.1", int(os.environ.get("HACK_MCP_PORT", "8765"))
+
+# Which Host headers the server answers; any other gets HTTP 421. The loopback names are the MCP library's
+# own default for a loopback server. The LibreChat container reaches this laptop under the name
+# host.docker.internal, so that one name is added, for this port only. The server still listens on loopback.
+SECURITY = TransportSecuritySettings(
+    enable_dns_rebinding_protection=True,
+    allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", f"host.docker.internal:{PORT}"],
+    allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
+)
 
 mcp = MCPServer(
     "hack",
@@ -78,4 +91,4 @@ if __name__ == "__main__":
     # Start tracing now. The MCP SDK emits a span of its own per tool call once tracing is on;
     # starting here makes every call's trace look the same, the first included.
     get_client()
-    mcp.run("streamable-http", host=HOST, port=PORT)
+    mcp.run("streamable-http", host=HOST, port=PORT, transport_security=SECURITY)

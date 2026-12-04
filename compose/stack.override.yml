@@ -1,7 +1,10 @@
-# Loopback-only ports for the Agentic Data Stack.
-# Upstream publishes these four services on all interfaces. Every published
-# port must be loopback only (HANDOFF.md, section 6).
-# scripts/up.sh merges this over vendor/agentic-data-stack/docker-compose.yml.
+# Our changes to the Agentic Data Stack, merged over
+# vendor/agentic-data-stack/docker-compose.yml by scripts/up.sh.
+#
+# 1. Loopback-only ports. Upstream publishes these four services on all
+#    interfaces. Every published port must be loopback only (HANDOFF.md,
+#    section 6).
+# 2. LibreChat reads config/librechat.yaml and gets the Mistral key (M6).
 services:
   langfuse-web:
     ports: !override
@@ -13,6 +16,20 @@ services:
   librechat:
     ports: !override
       - "127.0.0.1:${LIBRECHAT_PORT:-3080}:${LIBRECHAT_PORT:-3080}"
+    # CONFIG_PATH points LibreChat at our config, at a mount path of its own
+    # (the stack's e2e override does the same). The stack's librechat.yaml
+    # stays mounted and unused.
+    # MISTRAL_API_KEY has no value here on purpose: Compose passes the one in
+    # the shell that runs scripts/up.sh, so the key is written to no file.
+    environment:
+      - CONFIG_PATH=/app/librechat.hack.yaml
+      - MISTRAL_API_KEY
+    volumes:
+      # Relative to the stack's directory, where Compose runs.
+      - type: bind
+        source: ../../config/librechat.yaml
+        target: /app/librechat.hack.yaml
+        read_only: true
   admin-panel:
     ports: !override
       - "127.0.0.1:${ADMIN_PANEL_PORT:-3081}:${ADMIN_PANEL_PORT:-3081}"

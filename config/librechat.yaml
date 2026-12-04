@@ -1,0 +1,93 @@
+# LibreChat configuration with our two additions (milestone M6).
+#
+# This is vendor/agentic-data-stack/librechat.yaml (commit 8da0a6b) with two blocks added, each marked ADDED:
+#   1. Mistral Large 4 as a custom endpoint.
+#   2. Our MCP server (hack/server.py) under mcpServers.
+# Everything else is the stack's file, unchanged. compose/stack.override.yml mounts this file into the
+# LibreChat container and points CONFIG_PATH at it; vendor/ is not edited.
+# After changing this file: scripts/up.sh (it recreates the LibreChat container only if needed), or
+# docker restart agentic-data-stack-librechat-1.
+#
+# For more information, see: https://www.librechat.ai/docs/configuration/librechat_yaml
+
+version: 1.3.1
+
+# Cache settings
+cache: true
+
+# Interface configuration
+interface:
+  fileCitations: true
+
+  # MCP Servers configuration
+  # Controls user permissions for MCP (Model Context Protocol) server management
+  mcpServers:
+    use: true # Allow users to use configured MCP servers
+    share: false # Allow users to share MCP servers with other users
+    create: true # Allow users to create and manage new MCP servers
+    public: false # Allow users to share MCP servers publicly (with everyone)
+
+endpoints:
+  # ADDED. The model hack/agent.py uses, and no other. The key is not in any file: Compose passes
+  # MISTRAL_API_KEY from the shell that starts the stack. Mistral rejects the four dropped parameters
+  # (HTTP 422). No title call, so one chat message is one run and nothing else is spent.
+  custom:
+    - name: "Mistral"
+      apiKey: "${MISTRAL_API_KEY}"
+      baseURL: "https://api.mistral.ai/v1"
+      models:
+        default:
+          - "mistral-large-4"
+        fetch: false
+      titleConvo: false
+      modelDisplayLabel: "Mistral"
+      dropParams: ["stop", "user", "frequency_penalty", "presence_penalty"]
+
+  agents:
+    capabilities:
+      - programmatic_tools
+      - deferred_tools
+      - execute_code
+      - web_search
+      - artifacts
+      - actions
+      - context
+      - tools
+      - chain
+      - ocr
+      - skills
+      - subagents
+  openAI:
+    fetch: true
+
+  anthropic:
+    fetch: true
+
+  google:
+    fetch: true
+
+mcpSettings:
+  allowedDomains:
+    - "http://clickhouse-mcp:8000"
+    - "https://mcp.clickhouse.cloud/mcp"
+    - "host.docker.internal" # Docker host access (required for Docker setups)
+
+mcpServers:
+  ClickHouse-Local:
+    type: streamable-http
+    url: http://clickhouse-mcp:8000/mcp
+    timeout: 60000 # 1 minute timeout
+    headers:
+      Authorization: "Bearer ${CLICKHOUSE_MCP_AUTH_TOKEN}"
+  ClickHouse-Cloud:
+    type: streamable-http
+    url: https://mcp.clickhouse.cloud/mcp
+    timeout: 60000 # 1 minute timeout
+  # ADDED. Our MCP server: get_forecast, propose_action, get_proposal. It runs on this laptop, outside
+  # Docker (uv run python -m hack.server), and listens on loopback; the container reaches the laptop as
+  # host.docker.internal. 8765 is the server's default port (HACK_MCP_PORT). It has no tool that approves.
+  hack:
+    type: streamable-http
+    url: http://host.docker.internal:8765/mcp
+    timeout: 60000 # 1 minute timeout
+    serverInstructions: true # pass the server's own instructions to the model

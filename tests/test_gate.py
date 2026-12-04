@@ -175,3 +175,22 @@ def test_get_forecast_on_the_real_series_is_stored_and_citable():
     cited = [{"ts": first["ts"], "quantile": "q10", "value": first["q10"]},
              {"ts": shown["last_reading"]["ts"], "quantile": "observed", "value": shown["last_reading"]["value"]}]
     assert "proposal_id" in tools.propose_action(shown["forecast_id"], "wait_1_day", "a test", cited, "test")
+
+
+def test_the_server_answers_the_librechat_container_by_name_and_no_other_outside_name():
+    from starlette.testclient import TestClient
+
+    hello = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                        "clientInfo": {"name": "test", "version": "0"}}}
+    app = server.mcp.streamable_http_app(transport_security=server.SECURITY, host=server.HOST)
+    with TestClient(app) as client:
+        def status(host: str) -> int:
+            return client.post("/mcp", json=hello, headers={
+                "Host": host, "Accept": "application/json, text/event-stream"}).status_code
+
+        assert status(f"127.0.0.1:{server.PORT}") == 200
+        assert status(f"host.docker.internal:{server.PORT}") == 200  # the LibreChat container
+        assert status("host.docker.internal:9999") == 421  # that name, another port
+        assert status(f"example.com:{server.PORT}") == 421  # any other name
+

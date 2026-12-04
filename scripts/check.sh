@@ -38,4 +38,24 @@ for name in clickhouse-timeseries-ai agentic-data-stack; do
   fi
 done
 
+# 6. LibreChat reads our config and has a Mistral key (the key is not printed).
+librechat="agentic-data-stack-librechat-1"
+if [ "$(docker exec "$librechat" sh -c 'echo "$CONFIG_PATH"' 2>/dev/null)" = "/app/librechat.hack.yaml" ]; then
+  ok "LibreChat reads config/librechat.yaml"
+else
+  bad "LibreChat does not read config/librechat.yaml"
+fi
+if docker exec "$librechat" sh -c 'test -n "$MISTRAL_API_KEY"' 2>/dev/null; then
+  ok "LibreChat has a Mistral key"
+else
+  bad "LibreChat has no Mistral key: run scripts/up.sh from a shell that has MISTRAL_API_KEY"
+fi
+
+# 7. Our MCP server is started by hand, so this is a note and not a failure.
+if curl -s -o /dev/null --max-time 3 "http://127.0.0.1:8765/mcp"; then
+  echo "note  our MCP server is running (port 8765)"
+else
+  echo "note  our MCP server is not running: uv run python -m hack.server, then restart LibreChat"
+fi
+
 exit $fail

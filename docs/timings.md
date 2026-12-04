@@ -489,7 +489,7 @@ no false alarm and no run without a valid proposal. It missed 4 of the 7 days on
 - The agent was tried on one 29-day development window, once. How much its answers vary between runs was not
   measured here.
 
-## M5, third part. The held-back run (Friday 4 December 2026, 12:40 to 13:10)
+## M5, third part. The held-back run (Friday 4 December 2026, 12:40 to 12:56)
 
 Done-test met: `uv run python -m hack.backtest --held-back` prints one table with the baselines, Timestral and
 the three policies. It ran once, under `PREREG.md` as committed in `10d4d47`. The printed result is in
@@ -550,8 +550,8 @@ persistence, with its 90% interval.
 ### Why the agent captured so little (looked at afterwards, not pre-registered)
 
 - **The forecast did not see the rises.** All but 140 of the 4,710 was in two rises of the river, 24 to
-  25 October and 10 to 20 November. On 11 November the level was 17 cm and the 48-hour forecast had a median of 18.5 cm and a 90%
-  quantile of 34 cm; the reading was 63 cm. On 17 November: median 54 cm, 90% quantile 74 cm, reading 113 cm.
+  25 October and 10 to 20 November. On 11 November the level was 17 cm and the 48-hour forecast had a median
+  of 18.5 cm and a 90% quantile of 34 cm; the reading was 63 cm. On 17 November: median 54 cm, 90% quantile 74 cm, reading 113 cm.
   A model that sees only the Kaub series cannot know that rain has fallen upstream.
 - **The agent followed the median.** Its reasons on those mornings say that the median stays in the same band or
   a dearer one, so waiting offers no expected saving. That is consistent with what it was shown.
@@ -583,4 +583,55 @@ for this series: anything tuned after looking at this result is no longer tested
   the tags `backtest` and `held-back`, and the forecast run is trace `97b82b03...`.
 - One sample of the agent per morning. How much the 4% would move with another sample is not known.
 - No second series, so no second held-back test is available without new data.
+
+## M6. Chat surface: the wiring (Friday 4 December 2026, 14:05 to 14:35)
+
+Wired, and checked as far as it goes without signing in. **The done-test is not met yet**: nobody has sent a chat
+message, and Alex has not decided on the demo surface.
+
+### Timings
+
+| What | Time | Notes |
+| --- | --- | --- |
+| Recreate the LibreChat container with the new config | 19 s | until healthy; no other container was touched |
+| LibreChat initialises our MCP server | 141 ms | at start-up; three tools found |
+| MCP `initialize` from inside the container | under 1 s | through `host.docker.internal` to a server listening on loopback |
+
+### What was checked, and how
+
+| Claim | Evidence |
+| --- | --- |
+| LibreChat reads our config | `CONFIG_PATH=/app/librechat.hack.yaml` in the container; "Custom config file loaded" with the Mistral block in the log |
+| The four parameters are dropped | `dropParams` is in the parsed config. Not seen in a real request |
+| Our MCP server is registered | Log: `[MCP][hack] Tools: get_forecast, propose_action, get_proposal`, "Server Instructions: configured (143 chars)" |
+| The container can reach Mistral with the key | `GET /v1/models/mistral-large-4` from inside the container: HTTP 200, `function_calling: true` |
+| LibreChat has the Langfuse settings | The three `LANGFUSE_` variables are set in the container; the public key is the one in our `.env` |
+| Nothing is published beyond loopback, `vendor/` is unmodified | `scripts/check.sh` |
+
+### Surprises
+
+1. **The MCP library refuses the container's requests by default.** A server on `127.0.0.1` answers only when the
+   `Host` header is a loopback name; anything else gets HTTP 421. The container says
+   `Host: host.docker.internal:8765`. `hack/server.py` now allows that one name on its own port, and a test
+   checks that another port or another name is still refused.
+2. **A container on Docker Desktop reaches a host process that listens on loopback only.** So the MCP server
+   did not have to listen on all interfaces. Not tried on OrbStack or Linux.
+3. **Compose passes a shell variable through when the override names it without a value.** `stack_compose`
+   unsets only the names in the stack's `.env`, and `MISTRAL_API_KEY` is not one of them. The key is in no file.
+   It is visible in `docker inspect` of the LibreChat container.
+4. **The stack already shows the pattern for a second config file**: its e2e override sets `CONFIG_PATH` to a
+   new mount path. Ours does the same, so `vendor/` stays untouched.
+5. **LibreChat calls the config version outdated** ("Outdated Config version: 1.3.1"). That is the stack's own
+   version line, copied; the stack's file gives the same warning.
+6. **Order matters.** LibreChat connects to the MCP server when it starts. Started the other way round, the
+   sure fix is `docker restart agentic-data-stack-librechat-1` (19 s).
+
+### Not done
+
+- **No chat.** Whether Mistral Large 4 calls the MCP tools from a LibreChat conversation, whether Mistral accepts
+  the tool schemas LibreChat builds, and whether LibreChat's own trace arrives in Langfuse are all untested.
+- The handoff's open question, whether LibreChat's saved agents can use a custom endpoint, is untested too. A
+  plain chat with the MCP server ticked does not need a saved agent.
+- What LibreChat does when the MCP server restarts under it was not tried.
+- No screenshot of the clicks: the README's steps are from documentation.
 

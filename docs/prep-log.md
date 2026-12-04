@@ -107,7 +107,7 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
   with it. 58 calls to Mistral Large 4.
 - **Still nothing on the held-back period.**
 
-**M5, third part. The held-back run** (12:40 to 13:10)
+**M5, third part. The held-back run** (12:40 to 12:56)
 
 - Alex confirmed the band table. `PREREG.md` went into force in commit `10d4d47`, before any held-back reading
   was loaded.
@@ -116,6 +116,16 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - No code changed for this part.
 - **The held-back period is now used up for this series.** If the idea on Saturday keeps Kaub, a new unseen
   test needs new data: readings after 3 December, or a different gauge with its own pre-registration.
+
+**M6. Chat surface: the wiring** (14:05 to 14:35)
+
+- `config/librechat.yaml`: the stack's LibreChat config plus a Mistral Large 4 endpoint and our MCP server.
+- `compose/stack.override.yml`: LibreChat reads that file and gets `MISTRAL_API_KEY` from the shell.
+- `hack/server.py`: answers the LibreChat container under the name `host.docker.internal`.
+- `scripts/check.sh` and `scripts/up.sh`: say so when LibreChat has no Mistral key.
+- Generic wiring only: no prompt, no agent definition and no page of our own. No call to Mistral Large 4 was
+  made for this part (one read of the model's entry in Mistral's model list).
+- Not yet done: a chat. It needs Alex's login.
 
 ## Rebuild from an empty repo
 
@@ -151,6 +161,12 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
     bands in a config file); the default action, the agent's action and the cheapest in hindsight at each 05:00
     cut-off time; total cost per policy and (default minus agent) over (default minus hindsight). Ask the agent
     once per time and keep the answer on disk.
+
+11. Chat surface: copy the stack's `librechat.yaml`, add a custom endpoint named `Mistral` (base URL
+    `https://api.mistral.ai/v1`, model `mistral-large-4`, `dropParams` for `stop`, `user`, `frequency_penalty`,
+    `presence_penalty`) and an MCP server of type `streamable-http` at `http://host.docker.internal:8765/mcp`.
+    In a Compose override give LibreChat `CONFIG_PATH`, a bind mount of that file and `MISTRAL_API_KEY` with no
+    value. In the MCP server allow the `Host` header `host.docker.internal:8765`.
 
 The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
 covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside

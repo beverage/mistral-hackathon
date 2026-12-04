@@ -550,8 +550,9 @@ persistence, with its 90% interval.
 ### Why the agent captured so little (looked at afterwards, not pre-registered)
 
 - **The forecast did not see the rises.** All but 140 of the 4,710 was in two rises of the river, 24 to
-  25 October and 10 to 20 November. On 11 November the level was 17 cm and the 48-hour forecast had a median
-  of 18.5 cm and a 90% quantile of 34 cm; the reading was 63 cm. On 17 November: median 54 cm, 90% quantile 74 cm, reading 113 cm.
+  25 October and 10 to 20 November. On 11 November the level was 17 cm and the 48-hour forecast had a
+  median of 18.5 cm and a 90% quantile of 34 cm; the reading was 63 cm. On 17 November: median 54 cm,
+  90% quantile 74 cm, reading 113 cm.
   A model that sees only the Kaub series cannot know that rain has fallen upstream.
 - **The agent followed the median.** Its reasons on those mornings say that the median stays in the same band or
   a dearer one, so waiting offers no expected saving. That is consistent with what it was shown.
@@ -584,10 +585,11 @@ for this series: anything tuned after looking at this result is no longer tested
 - One sample of the agent per morning. How much the 4% would move with another sample is not known.
 - No second series, so no second held-back test is available without new data.
 
-## M6. Chat surface: the wiring (Friday 4 December 2026, 14:05 to 14:35)
+## M6. Chat surface (Friday 4 December 2026, 14:05 to 14:55)
 
-Wired, and checked as far as it goes without signing in. **The done-test is not met yet**: nobody has sent a chat
-message, and Alex has not decided on the demo surface.
+Done-test met at 14:43: Alex sent one chat message in LibreChat. Mistral Large 4 called our MCP tools, the
+proposal was stored as pending, and LibreChat's own trace reached the same Langfuse project as ours. Left open:
+Alex's decision on the demo surface.
 
 ### Timings
 
@@ -597,7 +599,28 @@ message, and Alex has not decided on the demo surface.
 | LibreChat initialises our MCP server | 141 ms | at start-up; three tools found |
 | MCP `initialize` from inside the container | under 1 s | through `host.docker.internal` to a server listening on loopback |
 
-### What was checked, and how
+### The chat test
+
+"Get the forecast for KAUB_W for the next 48 hours and propose one action." Proposal `p-55de096f`: `load_today`,
+pending, `proposed_by = mcp`.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| The whole answer | 31.9 s | three calls to Mistral Large 4 |
+| Call 1: decide to fetch the forecast | 2.1 s | 658 tokens in, 28 out |
+| `get_forecast` through MCP | 0.7 s | as seen by LibreChat |
+| Call 2: write the proposal | 22.7 s | 1,320 in, 1,534 out: it copied all 41 figures into the proposal |
+| `propose_action` through MCP | 0.04 s | |
+| Call 3: the summary shown | 6.3 s | 2,889 in, 559 out |
+
+In all 4,867 input and 2,121 output tokens, plus 909 reasoning tokens. LibreChat sent no reasoning effort, so the
+model used its default.
+
+Traces in Langfuse for this one message: LibreChat's `AgentRun` (tags `librechat`, `agent`; user and session
+set; 24 steps, three of them generations with token counts), and ours, `get_forecast` (with the
+`timestral-forecast` span inside) and `propose_action`.
+
+### What was checked before the chat, and how
 
 | Claim | Evidence |
 | --- | --- |
@@ -626,12 +649,26 @@ message, and Alex has not decided on the demo surface.
 6. **Order matters.** LibreChat connects to the MCP server when it starts. Started the other way round, the
    sure fix is `docker restart agentic-data-stack-librechat-1` (19 s).
 
+7. **The chat worked at the first message.** Mistral accepted the tool schemas LibreChat builds from our MCP
+   server, and LibreChat passed our server's instructions to the model as a system message.
+8. **The first word of each piece of text is missing in the chat**: "got the 48-hour forecast", "! Here's a
+   summary". It is missing in LibreChat's own trace too, so it is lost between Mistral's stream and LibreChat.
+   Each of those answers came after reasoning tokens. Not fixed; `addParams` with a reasoning effort is the
+   first thing to try.
+9. **The chat is not the backtested agent.** It gets the catalogue (in the tool's description) and the
+   server's two sentences, but not the cost table, which is in `hack/agent.py`'s task text. It argued from the
+   level alone. To show the measured agent in LibreChat, its task text has to reach the chat, through a saved
+   LibreChat agent or the server's instructions. That is the idea's logic, so it waits for Saturday.
+10. **LibreChat's trace and ours are separate.** One message gave three traces. Nothing links them but the time
+    and the proposal's own trace id.
+11. **LibreChat records the model call as `ChatOpenAI`**, with empty model parameters. The dropped parameters
+    cannot be seen in the trace; that the call succeeded is the evidence.
+
 ### Not done
 
-- **No chat.** Whether Mistral Large 4 calls the MCP tools from a LibreChat conversation, whether Mistral accepts
-  the tool schemas LibreChat builds, and whether LibreChat's own trace arrives in Langfuse are all untested.
-- The handoff's open question, whether LibreChat's saved agents can use a custom endpoint, is untested too. A
-  plain chat with the MCP server ticked does not need a saved agent.
+- **Alex's decision** on the demo surface.
+- The handoff's open question, whether LibreChat's saved agents can use a custom endpoint, is untested. A plain
+  chat with the MCP server ticked does not need a saved agent.
 - What LibreChat does when the MCP server restarts under it was not tried.
-- No screenshot of the clicks: the README's steps are from documentation.
+- Approving the proposal from this chat: it is pending with the four earlier ones.
 

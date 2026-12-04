@@ -209,16 +209,20 @@ Then, in the browser (the login is in `vendor/agentic-data-stack/.env`, see Secr
 4. Ask, for example: "Get the forecast for KAUB_W for the next 48 hours and propose one action."
 5. Decide on the proposal in a terminal: `uv run python -m hack.decide`.
 
-**Checked so far** (from LibreChat's start-up log and from inside its container): the config loads, the Mistral
-endpoint is in it with the four dropped parameters, the `hack` server initialises with its three tools and its
-instructions, and the container reaches Mistral with the key. **Not checked**: a chat. It sits behind the login,
-so steps 2 to 4 above are written from LibreChat's documentation, not from the screen.
+**Tested with one chat** (Alex, 4 December 2026, 14:43): the model called `get_forecast` and `propose_action`, the
+proposal was stored as pending with `proposed_by = mcp`, and the answer took 32 s with three calls to Mistral.
 
 - The forecast starts from the newest reading in the database, not from the wall clock.
 - The MCP timeout is 60 s (`timeout` in `config/librechat.yaml`). A forecast takes about half a second.
-- A chat should be traced twice: LibreChat sends its own trace of the conversation, and our server sends one
-  trace per tool call, both to the same Langfuse project, with nothing tying them together. Our server's traces
-  are known to work (M4). LibreChat's own trace is not confirmed until a chat has been sent.
+- A chat is traced twice, in the same Langfuse project: LibreChat sends one trace of the conversation turn
+  (`AgentRun`, tags `librechat` and `agent`, with the Mistral calls and their token counts), and our server
+  sends one trace per tool call. Nothing ties them together.
+- **The model in the chat does not see the cost table.** That is in the task text of `hack/agent.py`, not in the
+  MCP tools. So a chat reasons about the level alone, and it is not the agent the backtest measured.
+- **The first word of each piece of the answer is missing** in the chat ("got the forecast" for "I got the
+  forecast"). It is already missing in LibreChat's own trace, so it is lost between Mistral's stream and
+  LibreChat, not on the screen. Not fixed.
+- The model copied all 41 forecast figures into the proposal, which made that one call take 23 s.
 - No conversation titles are generated (`titleConvo: false`), so one message is one run.
 - Without `MISTRAL_API_KEY` in the shell that runs `up.sh`, LibreChat starts with no Mistral key. `up.sh` prints
   a note and `check.sh` fails on it.

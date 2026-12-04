@@ -117,7 +117,7 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - **The held-back period is now used up for this series.** If the idea on Saturday keeps Kaub, a new unseen
   test needs new data: readings after 3 December, or a different gauge with its own pre-registration.
 
-**M6. Chat surface: the wiring** (14:05 to 14:35)
+**M6. Chat surface** (14:05 to 14:55)
 
 - `config/librechat.yaml`: the stack's LibreChat config plus a Mistral Large 4 endpoint and our MCP server.
 - `compose/stack.override.yml`: LibreChat reads that file and gets `MISTRAL_API_KEY` from the shell.
@@ -125,7 +125,9 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - `scripts/check.sh` and `scripts/up.sh`: say so when LibreChat has no Mistral key.
 - Generic wiring only: no prompt, no agent definition and no page of our own. No call to Mistral Large 4 was
   made for this part (one read of the model's entry in Mistral's model list).
-- Not yet done: a chat. It needs Alex's login.
+- 14:43: Alex sent one chat message. Both tools ran, the proposal is pending, LibreChat's trace arrived. Three
+  calls to Mistral Large 4.
+- Nothing was built for the chat beyond the wiring: the model there has no task text of ours and no cost table.
 
 ## Rebuild from an empty repo
 

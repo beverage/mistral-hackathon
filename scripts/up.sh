@@ -3,7 +3,20 @@
 #   1. the forecast repo (Timestral behind ClickHouse SQL functions)
 #   2. the Agentic Data Stack (LibreChat, Langfuse and their databases)
 # Safe to re-run. Prints how long each step took.
+#
+#   ./scripts/up.sh            a forecast image is built only when it is missing
+#   ./scripts/up.sh --build    both forecast images are built again first
 set -euo pipefail
+
+# A build looks up its base images at the registry. So it needs the network, and it follows a tag that moves:
+# on 4 December a start went from ClickHouse 26.8.54.12 to 26.8.55.16 and downloaded 235 MB, unasked, because
+# this script then built on every start. Now a build is asked for by name.
+BUILD=""
+case "$#:${1:-}" in
+  0:) ;;
+  1:--build) BUILD=yes ;;
+  *) echo "usage: $(basename "$0") [--build]" >&2; exit 2 ;;
+esac
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/lib.sh"
@@ -43,8 +56,10 @@ wait_http() { # wait_http <url> <timeout seconds>
 }
 
 # First start builds two images and downloads the weights: allow 20 minutes.
+# Without --build, Compose builds an image only when there is none of that name on this machine.
 step "forecast stack ($TIMESERIES_MODEL)" \
-  forecast_compose up --build -d --wait --wait-timeout 1200
+  forecast_compose up ${BUILD:+--build} -d --wait --wait-timeout 1200
+echo "ClickHouse $(curl -fsS --max-time 5 'http://127.0.0.1:8125/?query=SELECT%20version()' || echo 'gave no version')"
 
 # LibreChat gets the Mistral key from this shell (compose/stack.override.yml).
 if [ -z "${MISTRAL_API_KEY:-}" ]; then

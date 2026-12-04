@@ -1,6 +1,7 @@
 # Cost model for the flow test: the low-water surcharge by Kaub level.
 #
-# PROPOSED. Alex has not confirmed that this is the table to use (PREREG.md, section 9).
+# Confirmed by Alex on 4 December 2026 for the backtest (PREREG.md, section 9). Do not change it after that
+# without recording the change in PREREG.md, section 10.
 #
 # Source: Hapag-Lloyd customer notice "Rhine River: Additional Low Water Surcharge Levels Introduced" of
 # 25 September 2026, table "Kaub levels (all terminals south of Koblenz, Lauterbourg, Strasbourg and

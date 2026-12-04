@@ -1,13 +1,15 @@
 # Pre-registration of the backtest
 
-Status: DRAFT, not in force
+Status: in force
 
-What the backtest will measure and how, written before anything runs on the held-back period. It comes into force
-when Alex has checked it, the open item in section 9 is filled in, the status line above reads `in force`, and
-that version is committed. `scripts/load_series.py --held-back` refuses to load the held-back readings before then.
+What the backtest measures and how, written before anything ran on the held-back period. In force since Friday
+4 December 2026, 12:40, when Alex confirmed the band table, the last open item (section 9). The commit that holds
+this version also holds the code, the prompt and the cost table the backtest runs with.
+`scripts/load_series.py --held-back` refuses to load the held-back readings unless this file reads `in force` and
+is committed unchanged.
 
-Drafted Friday 4 December 2026, about 11:15, by Claude. At that time no forecast had been made from any time after
-15 October 2026, and the database held no reading after that day.
+Drafted Friday 4 December 2026, about 11:15, by Claude. Up to the commit that put it in force, no forecast had been
+made from any time after 15 October 2026, and the database held no reading after that day.
 
 ## 1. Question
 
@@ -91,14 +93,12 @@ those words. The comparison with drift is reported the same way and is secondary
 
 ## 6. Layer 2: the decision
 
-Not final. The band table is proposed and waits for Alex (section 9).
-
 - **Decision times.** The 47 cut-off times at 05:00. Each is treated as a separate loading decision.
 - **Actions.** The catalogue in `config/actions.toml`: load today, wait one day, wait two days.
 - **Cost model.** `config/costs.toml`. Loading on a given day costs the surcharge of the band that holds the Kaub
   level read at 05:00 local on that day. Waiting itself costs nothing. The agent's task text states the same
   bands and figures.
-- **Band table (proposed).** Hapag-Lloyd's customer notice of 25 September 2026, table "Kaub levels", the column
+- **Band table.** Hapag-Lloyd's customer notice of 25 September 2026, table "Kaub levels", the column
   for a 40' container, in euros. No surcharge above 150 cm, 50 at 150 to 131 cm, rising to 1,350 below 25 cm. The
   full table and its address are in `config/costs.toml`. The notice says the table applies from 1 November 2026.
   The backtest uses it for the whole window, 16 to 31 October included, because the carrier's earlier table had no
@@ -150,9 +150,10 @@ Two things are not known:
   can lose is the level falling into a dearer band.
 - More than one sample of the agent per decision time.
 
-## 9. Settled by Alex, and what is still open
+## 9. Settled by Alex
 
-Settled on Friday 4 December 2026, about 11:50, before anything ran on the held-back period:
+All on Friday 4 December 2026, before anything ran on the held-back period: the first five at about 11:50, the
+band table at 12:40.
 
 | Item | Decision |
 | --- | --- |
@@ -161,11 +162,9 @@ Settled on Friday 4 December 2026, about 11:50, before anything ran on the held-
 | Agent's reasoning effort in the backtest | `low` |
 | Drift baseline | Stays |
 | History handed to Timestral | 4,096 readings. 8,192 was about 0.3 cm better at 24 hours on development data and was not taken |
+| Band table | The one in section 6, the 40' column, for the whole held-back window |
 
-Still open:
-
-1. Alex's confirmation of the band table in section 6, or another table from a published source or his notes.
-   None may be written from memory.
+Nothing is open.
 
 ## 10. Changes after this is in force
 

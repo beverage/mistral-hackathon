@@ -590,7 +590,8 @@ for this series: anything tuned after looking at this result is no longer tested
 Done-test met at 14:43: Alex sent one chat message in LibreChat. Mistral Large 4 called our MCP tools, the
 proposal was stored as pending, and LibreChat's own trace reached the same Langfuse project as ours.
 
-**Alex decided (4 December, 14:47): LibreChat is the demo surface.** No plain page.
+**Alex decided (4 December, 14:47): LibreChat is the demo surface.** Later the same afternoon: a console for the
+approvals is wanted as well, as event work. Nothing of it was built before the event.
 
 ### Timings
 

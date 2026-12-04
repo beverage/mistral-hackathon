@@ -110,7 +110,17 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
     `p-55de096f`. Still to do before the demo: open that trace in the Langfuse UI and see how the
     `human_decision` score looks there. Showing a proposal prints every figure it cites, 41 lines for a chat's
     proposal, so it scrolls.
-12. Say on stage that an approved action lands in a table and a readable message, and nothing else happens.
+12. **A console for the approvals** (Alex, 4 December: wanted, and it is event work, so nothing of it exists).
+    A page that lists the pending proposals and lets a person approve or reject. What is already there to
+    build it on: `hack/store.py` lists, decides and runs the gate (`pending`, `decide`, `execute`), and
+    `hack/decide.py` is 81 lines that call it. Three things to keep:
+    - It must not be reachable as a tool. Keep it out of the MCP server, on a port of its own, loopback only.
+    - A button is weaker than the terminal check: anything on this laptop that can send a web request could
+      press it, including a model that has a tool for fetching pages or running code. Give the page a secret
+      that only the person's browser holds.
+    - The gate stays where it is, in the SQL of `store.execute`. The page calls `store.decide` and then
+      `store.execute`, as `hack/decide.py` does, and gets no other way into the action log.
+13. Say on stage that an approved action lands in a table and a readable message, and nothing else happens.
 
 ## 4. Five lines for Alex's notes
 

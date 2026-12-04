@@ -24,6 +24,8 @@ All of them are in `docs/timings.md`. The ones that shape Saturday:
 | What | Time |
 | --- | --- |
 | `./scripts/up.sh`, images cached, empty volumes | 68 to 84 s |
+| `./scripts/up.sh` from stopped stacks, data kept (Friday 21:53) | 83 s, with a 235 MB download nobody asked for |
+| The whole morning order, from `down.sh` to `check.sh` passing | 2 min 22 s |
 | `./scripts/up.sh`, first time on a machine | 4 min 15 s; upstream warns of 20 min |
 | One forecast from SQL, 4,096 readings of history, 64 hours ahead | 0.5 to 0.6 s |
 | One agent run from `hack/agent.py`, low effort, with the cost table | 12 s median, 24 s longest |
@@ -62,6 +64,7 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 | Process | GitHub refuses a rule for `main`, and auto-merge, on a private repo on the free plan | Not fixed. The hooks and agreement hold it until the plan or the visibility changes |
 | Process | `up.sh` from a worktree would have started a second copy of both stacks | `up.sh`, `down.sh`, `bootstrap.sh` and `make_env.sh` refuse outside the primary checkout |
 | Process | Every test run used the one scratch database `hack_test` | Each run has its own, `hack_test_<pid>` |
+| Cold start | `up.sh` rebuilt ClickHouse on a newer upstream patch, 26.8.54.12 to 26.8.55.16, unasked | Not fixed. The held-back table is the same on it. See section 3, step 1 |
 
 **Broken and not fixed:**
 
@@ -84,7 +87,14 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 **Before 10:30**
 
 1. **Do not pull images.** Six of the stack's images have floating tags (`docs/timings.md`, M0).
-2. Start Docker, then in a shell that has `MISTRAL_API_KEY`, in this order: `./scripts/up.sh`;
+   - **`up.sh` pulls one by itself.** It builds the forecast images on every start, and the build looks up
+     `clickhouse/clickhouse-server:26.8` at the registry. On Friday at 21:53 that brought a newer patch and a
+     235 MB download. It can happen again on Saturday morning, on the venue's network. A change that would stop
+     it: build only when an image is missing, or when asked. Not made; Alex decides.
+   - The cold start of Friday 21:53 is the state to expect: ClickHouse 26.8.55.16, every row and every other
+     image as before.
+2. (Tried from stopped stacks on Friday at 21:53: it works as written, 2 min 22 s in all.)
+   Start Docker, then in a shell that has `MISTRAL_API_KEY`, in this order: `./scripts/up.sh`;
    `uv run python -m hack.server` in a terminal of its own; `docker restart agentic-data-stack-librechat-1`;
    `./scripts/check.sh`. The MCP server needs the forecast stack, which stays down after a Docker restart
    until `up.sh` runs, and LibreChat connects to the MCP server only when it starts.

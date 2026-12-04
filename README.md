@@ -92,8 +92,14 @@ For a team member who has this repo and nothing else. The repo is private on Git
 
 `up.sh` clones the two upstream repos into `vendor/` at pinned commits, generates the stack's secrets, then starts
 both stacks. The first start builds two images and downloads the Timestral weights; allow 20 minutes and several
-GB. Later starts take seconds. `check.sh` runs one forecast through SQL and confirms that every published port is
-loopback only.
+GB. A later start from stopped stacks took 83 s. `check.sh` runs one forecast through SQL and confirms that every
+published port is loopback only.
+
+**`up.sh` can change the ClickHouse version.** It builds the forecast stack's images on every start, and the
+build asks the registry what `clickhouse/clickhouse-server:26.8` is that day. On Friday evening that was a newer
+patch than on Thursday: 235 MB were downloaded and the image was rebuilt, without a word. The backtest's table
+came out the same on it. Compare `SELECT version()` before and after if it matters; see `docs/timings.md`, "Cold
+start".
 
 ```bash
 ./scripts/down.sh

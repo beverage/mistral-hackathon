@@ -157,6 +157,13 @@ the repo of the last hackathon (Alex's own); nothing here is about the idea.
 - 16:58: Alex decided that until Saturday changes go straight to `main`, with no pull request. Filed in
   `docs/decisions/`. This note and CI's figures were written in a worktree and `main` fast-forwarded to it.
 
+**Cold-start rehearsal** (21:52 to 21:58). Asked for by Alex. No code changed.
+
+- Both stacks stopped with `down.sh` and started again in the order the hand-back gives for Saturday morning.
+  It works as written. Every row and every volume survived.
+- Found: `up.sh` rebuilt the ClickHouse image on a newer upstream patch. The held-back table was made again from
+  nothing on the new version and is the same.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:

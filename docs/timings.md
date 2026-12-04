@@ -784,3 +784,41 @@ the same 15 containers were running afterwards; `check.sh` passed there; the pri
   agent's edits in a checkout on `main`, so this entry was written in a sibling worktree and `main` was
   fast-forwarded to its branch. The agent did not set `GUARD_ALLOW_MAIN` for itself: that is a person's to set.
 - Not tried: a pull request, the Codex hooks, the rule for `main`, and any machine but this one.
+
+## Cold start (Friday 4 December 2026, 21:52 to 21:58)
+
+The order the hand-back gives for Saturday morning, run from stopped stacks for the first time. The state of
+both stacks was written down before (containers and image ids, row counts, Langfuse, LibreChat) and compared
+after. Docker Desktop itself was not restarted, and no call to Mistral was made.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `./scripts/down.sh` | 17 s | no container of either project left; 11 volumes kept; every port closed |
+| `./scripts/up.sh` | 83 s | forecast stack 54 s, with a 235 MB download; agentic stack 28 s |
+| Our MCP server until it answers | 3 s | `uv run python -m hack.server` |
+| `docker restart agentic-data-stack-librechat-1` until it answers | 4 s | it listed our three tools 145 ms after connecting |
+| `./scripts/check.sh` | 1 s | all nine checks pass |
+| From `down.sh` starting to `check.sh` passing | 2 min 22 s | 21:52:26 to 21:54:48 |
+| `uv run pytest` afterwards | 5.4 s | 42 pass, the one on the real series and the model service included |
+| One forecast, 4,096 readings, 24 steps | 0.49 s | as before |
+| The held-back backtest from nothing, in a new worktree | 94 s | 185 forecasts in 91 s; the agent's answers from git |
+
+- **The order works as written.** Started while our server was down, LibreChat logged "Failed to connect after
+  3 attempts" for it and offered none of its tools. After our server was up and LibreChat restarted, it logged
+  the three tools: `get_forecast`, `propose_action`, `get_proposal`.
+- **`up.sh` changed the ClickHouse version, and said nothing.** The script passes `--build` on every start. The
+  build asks the registry what `clickhouse/clickhouse-server:26.8` is today; since Thursday's build the tag had
+  moved from 26.8.54.12 to 26.8.55.16. BuildKit downloaded 235 MB and rebuilt the image, `apt-get` step included.
+  It showed only as a different image id in the before-and-after comparison (`aeca091736e9`, then
+  `031f4cdd121a`). The model image and all the stack's images are unchanged.
+- **The result is the same on the new version.** The held-back table, made again from an empty forecast cache,
+  matches `docs/backtest-held-back.txt` in every figure. Only the "made in" time and the trace id differ.
+- **Every count is as before**: 7,519,519 readings in 8 series, 6 forecasts, 5 proposals, 1 decision, 1 dry
+  run, 76 backtest proposals; Langfuse answers with the same project keys and still has the day's traces;
+  LibreChat has its 1 user, 1 conversation and 2 messages.
+- **What this means for Saturday**: each `up.sh` may download and change ClickHouse again, on the venue's
+  network. Whether `up.sh` starts at all with the network off is still not tried; the build's first step is a
+  look-up at the registry. The earlier image is still on this disk, untagged, should it be wanted back.
+- LibreChat's log also says "Stored stub config for recovery via reinitialize" for a server it could not reach,
+  so it may be able to reconnect without a restart. Not tried.
+- Not covered: a restart of Docker Desktop itself; a chat message after the restart, which needs Alex's login.

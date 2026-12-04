@@ -26,12 +26,24 @@ def test_cut_off_times_follow_the_local_clock_across_the_clock_change():
 
 
 def test_the_held_back_window_of_the_3_december_download_is_the_one_in_prereg():
-    found = backtest.cut_offs(backtest.HELD_BACK_FIRST, datetime(2026, 12, 3, 21, 30))  # 22:30 local
+    assert backtest.FIRST_RUN_LAST == datetime(2026, 12, 3, 21, 30)  # 22:30 local
+    found = backtest.cut_offs(backtest.HELD_BACK_FIRST, backtest.FIRST_RUN_LAST)
     assert len(found) == 185
     assert found[0] == (date(2026, 10, 16), datetime(2026, 10, 16, 3, 0))
     assert found[-1] == (date(2026, 12, 1), datetime(2026, 12, 1, 4, 0))
     assert len({day for day, _ in found}) == 47  # one 05:00 cut-off per day
     assert found[-1][1] + timedelta(hours=64) <= datetime(2026, 12, 3, 21, 30)
+
+
+def test_the_held_back_run_takes_every_reading_loaded_unless_the_first_run_is_asked_for(monkeypatch, capsys):
+    asked = []
+    monkeypatch.setattr(backtest, "prereg", lambda: ("in force", "abc1234"))
+    monkeypatch.setattr(backtest, "readings", lambda series, first, last: asked.append(last) or {})
+    for flags in (["--held-back"], ["--held-back", "--first-run"]):
+        monkeypatch.setattr(sys, "argv", ["backtest", *flags])
+        assert backtest.main() == 1  # no readings: it stops before any forecast
+    assert asked == [datetime(2100, 1, 1), backtest.FIRST_RUN_LAST]
+    assert "not in the database" in capsys.readouterr().err
 
 
 def test_pinball_loss_of_a_single_number_is_half_its_absolute_error():

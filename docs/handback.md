@@ -26,7 +26,7 @@ All of them are in `docs/timings.md`. The ones that shape Saturday:
 | Recreating the LibreChat container | 19 s |
 | The held-back backtest, 185 forecasts and 47 agent runs | 11 min 50 s |
 | The same table again, from the kept answers | 2 s |
-| `uv run pytest`, 30 tests | 5 s |
+| `uv run pytest`, 31 tests | 5 s |
 
 Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 tokens in and 45,487 out.
 
@@ -75,8 +75,10 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 **Before 10:30**
 
 1. **Do not pull images.** Six of the stack's images have floating tags (`docs/timings.md`, M0).
-2. Start Docker, then in a shell that has `MISTRAL_API_KEY`:
-   `uv run python -m hack.server` in one terminal, then `./scripts/up.sh`, then `./scripts/check.sh`.
+2. Start Docker, then in a shell that has `MISTRAL_API_KEY`, in this order: `./scripts/up.sh`;
+   `uv run python -m hack.server` in a terminal of its own; `docker restart agentic-data-stack-librechat-1`;
+   `./scripts/check.sh`. The MCP server needs the forecast stack, which stays down after a Docker restart
+   until `up.sh` runs, and LibreChat connects to the MCP server only when it starts.
 3. Pull the gauge readings: `uv run python -I scripts/pull_pegel.py`. This only saves files.
 4. If anything is committed before 10:30, move the tag: `git tag -f pre-event`.
 
@@ -91,9 +93,10 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 
 6. **Decide whether to load Saturday's readings.** A chat forecasts from the newest reading in the database, now
    3 December 22:30. Loading newer ones (`pull_pegel_history.py --accept-terms`, then
-   `load_series.py --held-back KAUB_W`) moves "now" forward. It should also make
-   `hack.backtest --held-back` cover more days than were pre-registered, with no agent answers for the new ones.
-   That was not tried. The printed result is safe in `docs/backtest-held-back.txt`.
+   `load_series.py --held-back KAUB_W`) moves "now" forward. `PREREG.md` says a newer download extends the
+   held-back period, so `hack.backtest --held-back` then covers the added days, and `--agent` asks the agent for
+   the new mornings. `hack.backtest --held-back --first-run` prints Friday's table again whatever is loaded.
+   Loading a newer download was not tried.
 7. **Give the chat the task text and the cost table**, through a saved LibreChat agent or the MCP server's
    instructions, so that the chat is the measured agent.
 8. **Work on the 4%.** The forecast missed two fast rises, and the agent followed the median. Leads: the

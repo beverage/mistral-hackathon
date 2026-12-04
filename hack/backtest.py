@@ -3,6 +3,7 @@
     uv run python -m hack.backtest                       # development period: a check of the harness
     uv run python -m hack.backtest --days 30 --agent     # its last 30 days, asking the agent too
     uv run python -m hack.backtest --held-back --agent   # the pre-registered run
+    uv run python -m hack.backtest --held-back --first-run   # its table of 4 December 2026 again
 
 PREREG.md fixes what is measured and what counts as better; the constants
 below are that file in code. The held-back readings reach the database only
@@ -45,6 +46,10 @@ LEVELS = (("q10", 0.1), ("median", 0.5), ("q90", 0.9))  # pinball loss is the me
 DEV_END = datetime(2026, 10, 15, 21, 45)  # UTC. 15 October 23:45 local: the last development reading
 DEV_FIRST = date(2025, 10, 16)  # the development run covers the year before the held-back period
 HELD_BACK_FIRST = date(2026, 10, 16)
+# UTC. The last reading the held-back run of 4 December 2026 had (the download of 3 December, 22:30 local).
+# PREREG.md lets a newer download extend the held-back period; --first-run stops here, so that run's table
+# prints again whatever has been loaded since.
+FIRST_RUN_LAST = datetime(2026, 12, 3, 21, 30)
 
 BLOCK_DAYS, RESAMPLES, SEED = 5, 2000, 20261204  # the bootstrap behind "beats" and "loses"
 
@@ -185,6 +190,9 @@ def main() -> int:
                         help="development period only: the last DAYS days of it, not the whole year")
     parser.add_argument("--until", type=date.fromisoformat, metavar="YYYY-MM-DD",
                         help="development period only: end the window on this day, with --days")
+    parser.add_argument("--first-run", action="store_true",
+                        help="with --held-back: use only the readings the run of 4 December 2026 had, so its "
+                             "table prints again after newer readings are loaded")
     parser.add_argument("--agent", action="store_true",
                         help="ask the agent at every decision time that has no answer yet; this calls Mistral")
     parser.add_argument("--detail", action="store_true", help="also print one line per decision time")
@@ -193,6 +201,8 @@ def main() -> int:
         parser.error("PREREG.md fixes the held-back run: KAUB_W, the whole window. No --days, --until or --series.")
     if args.until and not args.days:
         parser.error("--until needs --days.")
+    if args.first_run and not args.held_back:
+        parser.error("--first-run goes with --held-back.")
     if args.agent and not args.held_back and not args.days:
         parser.error("--agent over the whole development year is about 700 calls to Mistral. Give --days as well.")
     if args.agent and not os.environ.get("MISTRAL_API_KEY"):
@@ -209,8 +219,10 @@ def main() -> int:
     if args.days:
         first_day = last.date() - timedelta(days=args.days)
     start = datetime(first_day.year, first_day.month, first_day.day) - timedelta(days=2)
-    values = readings(args.series, start, datetime(2100, 1, 1) if args.held_back else last)
-    if not values or (args.held_back and max(values) <= DEV_END):
+    if args.held_back:  # every reading loaded, as PREREG.md says, unless only the first run's are wanted
+        last = FIRST_RUN_LAST if args.first_run else datetime(2100, 1, 1)
+    values = readings(args.series, start, last)
+    if not values or (args.held_back and max(values) <= DEV_END) or (args.first_run and max(values) < last):
         print("ERROR: the readings are not in the database. For the held-back period: "
               "uv run python -I scripts/load_series.py --held-back", file=sys.stderr)
         return 1

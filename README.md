@@ -6,6 +6,68 @@ proves the loop on one laptop so that Saturday's work is the idea, not the setup
 `HANDOFF.md` holds the rules, the loop to prove, the milestones and the working rules. Read it first.
 `docs/handback.md` is where things stood on Friday evening: what broke, and what is left for Saturday, in order.
 
+## From a fresh clone
+
+For a team member who has this repo and nothing else. In order:
+
+1. Check "What you need" below: Docker with 16 GB, `uv`, and the ports free.
+2. Put your Mistral key in the shell you will work in. It goes into no file.
+
+   ```bash
+   export MISTRAL_API_KEY=...
+   ```
+
+3. Start both stacks and check them. The first start takes 4 to 20 minutes and several GB.
+
+   ```bash
+   ./scripts/up.sh
+   ```
+
+   ```bash
+   ./scripts/check.sh
+   ```
+
+4. Get the test data: 413 MB, about a minute. `--accept-terms` is your tick under the source's terms of use
+   (see Test data).
+
+   ```bash
+   uv run python -I scripts/pull_pegel_history.py --accept-terms
+   ```
+
+   ```bash
+   uv run python -I scripts/load_series.py
+   ```
+
+5. Start our MCP server in a terminal of its own and leave it running. Then restart LibreChat, which connects
+   to the server only when it starts.
+
+   ```bash
+   uv run python -m hack.server
+   ```
+
+   ```bash
+   docker restart agentic-data-stack-librechat-1
+   ```
+
+6. Try it.
+
+   | Command or address | What it shows |
+   | --- | --- |
+   | `uv run pytest` | 31 tests, about 5 s, no call to Mistral |
+   | `uv run python -m hack.agent` | One agent run: a forecast, a proposal, a trace. Two calls to Mistral |
+   | `uv run python -m hack.decide` | The pending proposals; see Proposals and the approval gate |
+   | `http://localhost:3080` | LibreChat; see Chat surface |
+   | `http://localhost:3000` | Langfuse, with the traces of your own runs |
+
+- **Nothing is shared between laptops.** `up.sh` generates the logins and the Langfuse keys on each machine
+  (`vendor/agentic-data-stack/.env`), so each person sees only their own traces and proposals.
+- **Step 4 loads the development period only**, up to 15 October 2026. The backtest's result on the held-back
+  period needs one more load; see Backtest.
+- **Tried on one kind of machine only**: an Apple Silicon Mac with Docker Desktop. On Linux, LibreChat will
+  probably not reach the MCP server of step 5 as configured; the rest should work.
+- A fresh pull may bring newer images than the ones this was tested with. The digests of 3 December are in
+  `docs/timings.md`, M0.
+
 ## What you need
 
 - macOS or Linux with Docker (Desktop or OrbStack) and Compose v2.24 or newer.
@@ -187,21 +249,24 @@ proposal; it cannot approve one. That stays with `hack.decide` in a terminal.
 | Compose override | `compose/stack.override.yml` | Mounts that file, points `CONFIG_PATH` at it, passes `MISTRAL_API_KEY` from the shell |
 | MCP server | `hack/server.py` | Answers the container under the name `host.docker.internal`, on its own port only |
 
-Start our MCP server **before** LibreChat. LibreChat connects to it when it starts.
+The order matters twice. Our MCP server needs the forecast stack's ClickHouse, so it starts after `up.sh`.
+LibreChat connects to the MCP server only when LibreChat starts, so it is restarted last. After Docker itself
+restarts, the forecast stack stays down until `up.sh` runs, while LibreChat comes back on its own.
+
+```bash
+./scripts/up.sh
+```
 
 ```bash
 uv run python -m hack.server
 ```
 
 ```bash
-./scripts/up.sh
-```
-
-If the MCP server was started later, or restarted:
-
-```bash
 docker restart agentic-data-stack-librechat-1
 ```
+
+`check.sh` prints a note when the MCP server is not running. Restart LibreChat again whenever the server was
+restarted.
 
 Then, in the browser (the login is in `vendor/agentic-data-stack/.env`, see Secrets):
 
@@ -252,7 +317,16 @@ commands without `--held-back` do.
 uv run python -m hack.backtest --held-back --detail
 ```
 
-This prints the held-back table again from the kept answers, in about 2 s, with no call to any model.
+This prints the held-back table again from the kept answers, in about 2 s, with no call to any model. On another
+machine the forecasts are made again first, about 80 s; they come out the same.
+
+`PREREG.md` lets a newer download extend the held-back period, so after newer readings are loaded this command
+covers more days, and the agent has no answer yet for the new mornings (`--agent` asks). To print the table of
+4 December again whatever has been loaded since:
+
+```bash
+uv run python -m hack.backtest --held-back --first-run --detail
+```
 
 ```bash
 uv run python -m hack.backtest

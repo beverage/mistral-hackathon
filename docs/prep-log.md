@@ -134,6 +134,14 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - 15:52: Alex approved the chat's proposal, `p-55de096f`, in a terminal. First decision by a person; the dry
   run and the trace score were recorded. No code changed.
 
+**Making it runnable for a team member** (16:20 to 16:07)
+
+- `hack/backtest.py`: `--first-run`, with `--held-back`, prints Friday's table again after newer readings are
+  loaded. The default still takes every reading loaded, as `PREREG.md` says. One test added.
+- `README.md`: a list "From a fresh clone", and the start order corrected.
+- Checked from a clean clone: the tests pass and the held-back table comes out the same.
+- Pushed to a private GitHub repo, with the `pre-event` tag. Before this the repo had no remote.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:

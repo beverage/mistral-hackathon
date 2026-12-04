@@ -648,8 +648,11 @@ set; 24 steps, three of them generations with token counts), and ours, `get_fore
    new mount path. Ours does the same, so `vendor/` stays untouched.
 5. **LibreChat calls the config version outdated** ("Outdated Config version: 1.3.1"). That is the stack's own
    version line, copied; the stack's file gives the same warning.
-6. **Order matters.** LibreChat connects to the MCP server when it starts. Started the other way round, the
-   sure fix is `docker restart agentic-data-stack-librechat-1` (19 s).
+6. **Order matters, twice.** LibreChat connects to the MCP server when it starts; started the other way round,
+   the sure fix is `docker restart agentic-data-stack-librechat-1` (7 to 19 s). And the MCP server creates its
+   tables at start, so it needs the forecast stack's ClickHouse, which has no restart policy and stays down
+   after Docker restarts. From cold: `up.sh`, the server, restart LibreChat. Read from the code and the Compose
+   files, not tried from cold.
 
 7. **The chat worked at the first message.** Mistral accepted the tool schemas LibreChat builds from our MCP
    server, and LibreChat passed our server's instructions to the model as a system message.
@@ -708,4 +711,28 @@ message in its comment. The proposal's status is now `executed`.
 
 - **`/api/public/v3/scores` leaves the comment out unless asked**: add `fields=core,details`.
 - Showing a proposal prints all 41 figures it cites. On stage that is a page of scrolling.
+
+## Can a team member run it? (Friday 4 December 2026, 16:20 to 16:07)
+
+Checked from a clean clone in a scratch folder, with the stacks left running. Then pushed to a private GitHub
+repo.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `scripts/bootstrap.sh` in the clone | 3 s | both upstream repos at their pinned commits |
+| `uv sync` in the clone | 1 s | packages already in uv's cache on this laptop |
+| `uv run pytest` in the clone | 4.9 s | all pass |
+| `hack.backtest --held-back --detail` in the clone | 80 s | 185 forecasts made again in 79 s; the agent's answers from git |
+
+- **The clone printed the committed held-back table exactly.** Only the "made in N s" line differs. So the
+  forecasts are repeatable and the result does not depend on this checkout.
+- **Not repeated: `up.sh` from an empty clone.** That passed on Thursday (M0). Doing it today means tearing down
+  the stacks with their data. Today's LibreChat additions were checked on the running stack only.
+- **The held-back run takes every reading in the database**, as `PREREG.md` says ("a newer download extends the
+  held-back period"). A team member who downloads on Saturday therefore gets more days than Friday's table.
+  `--first-run` now stops at the last reading Friday's run had and prints that table again. The default is
+  unchanged, and so is `PREREG.md`.
+- **The README's start order was wrong from cold** (server, then `up.sh`). Corrected: the server needs the
+  forecast stack first.
+- No secret is in the git history: searched for the Langfuse keys, a Mistral key and the stack's login password.
 

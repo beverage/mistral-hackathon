@@ -1,0 +1,92 @@
+# AGENTS.md
+
+Read this page at the start of every session, then the code you touch. Claude Code and Codex both read this file.
+`README.md` says how to start everything. `docs/handback.md` says where the work stands and what is left.
+
+## What this repo is
+
+The plumbing for a forecast-then-decide loop, for the "Ahead of Time" hackathon (Mistral and ClickHouse, Paris,
+Saturday 5 December 2026). A series in ClickHouse, a Timestral forecast from SQL, Mistral Large 4 proposing one
+action from a fixed catalogue, a person approving it in a terminal, a dry run recorded, a trace in Langfuse.
+LibreChat is the chat surface. The example series is the Rhine gauge at Kaub.
+
+## Seven rules
+
+1. **Done means run.** Every change names the check that proves it: a test, or a run against the stacks. Report
+   each check as *passed* or *not run*. Run `uv run pytest` before saying done, and `./scripts/check.sh` as well
+   when you touched `compose/`, `config/` or `scripts/`.
+2. **One agent session per worktree, never on main.** `git worktree add ../mistral-hackathon-<task> -b <task>`
+   (a sibling folder, not inside the repo), work there, open a pull request. It merges when CI's `check` job is
+   green; nobody reviews it. Merging is your person's word: offer it, do not do it unasked. The guard hooks hold
+   you to the worktree and block secrets.
+3. **Secrets live in the shell or in `.env`, filled by a person.** Never in files, commands, commits or chat.
+   Agents do not write `.env`. Name a secret; never print its value.
+4. **The model proposes, a person approves.** No model gets a tool that approves, rejects or executes. The
+   approval is `hack/decide.py`, run by a person in a terminal; agents do not run it. An approved action lands
+   in a table and a readable message. No emails, webhooks, orders or posts: dry runs only.
+5. **`PREREG.md` is in force.** Nothing is tuned on readings after 15 October 2026: no prompt, no threshold, no
+   cost table. Agents do not edit the file; a change is Alex's to make, listed in its section 10.
+6. **`vendor/` is never edited.** It holds the two upstream repos at pinned commits. Customise through
+   `compose/stack.override.yml` and `config/`.
+7. **Loopback only, Timestral only.** Every published port binds to 127.0.0.1. The forecast model is Timestral
+   (TimesFM's weights are non-commercial), and the language model is `mistral-large-4`.
+
+Also from `HANDOFF.md`, section 6: keep every part small enough that two people can change it at 15:00 on
+Saturday; do not fake a planning or ordering system we do not have; do not copy code from other participants'
+repos; ask Alex before installing system software, spending more than a few euros on API calls or making the
+repo public.
+
+**Until Saturday 10:30** nobody knows whether prior work is allowed. Build plumbing, harness and tests only: no
+product logic for the idea, no demo UI. List what you build in `docs/prep-log.md`, with the time.
+
+**Cutoffs on the day:** not set yet. Alex writes them on this line.
+
+**Decisions** that constrain someone else or reverse a direction get one short file each in `docs/decisions/`
+(its README has the format). Not every choice: details go in the code. Check the titles there when your work
+touches someone else's. Timings and surprises go in `docs/timings.md`.
+
+## What a worktree shares
+
+Every worktree on one laptop uses the same two Docker stacks, the same ClickHouse and Langfuse, and the primary
+checkout's `.env` and `vendor/`. Its own: the code, `.venv` (made by the first `uv run`), the forecast cache, and
+a scratch database for each test run.
+
+- `./scripts/up.sh` and `./scripts/down.sh` run from the primary checkout only, and refuse anywhere else.
+  `./scripts/check.sh` runs anywhere. To try a change to `compose/` or `config/` before it merges, a person
+  switches the primary checkout to the branch.
+- The `hack` database holds the proposals a person decides from. To run the agent or the MCP server from a
+  worktree without adding to them, set `HACK_DB=hack_<task>`, and `HACK_MCP_PORT` for a second server. The
+  series are always read from `hack`.
+- While Alex works alone, before the team fans out, `GUARD_ALLOW_MAIN=1` in the environment an agent starts
+  from lets it edit on main. Nobody else sets it.
+
+## Commands
+
+```
+./scripts/up.sh                      # both stacks; export MISTRAL_API_KEY first, or LibreChat has no key
+./scripts/check.sh                   # stacks up, loopback only, vendor/ unmodified
+uv run pytest                        # about 5 s; needs ClickHouse on 127.0.0.1:8125
+python3 -I scripts/guard.py --all    # the guard over every tracked file, as CI runs it
+uv run python -m hack.server         # the MCP server on 127.0.0.1:8765; restart LibreChat after starting it
+uv run python -m hack.agent          # one agent run on the Kaub series (a few cents of Mistral)
+uv run python -m hack.decide         # a person's: list, show, approve or reject
+uv run python -m hack.backtest --held-back --first-run    # Friday's table again, no Mistral call
+```
+
+CI (`.github/workflows/ci.yml`) runs the guard and the tests against a plain ClickHouse: no model service, no
+series, no Mistral, no Langfuse. A test that needs the loaded series skips there.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `hack/` | The loop: `forecast`, `agent`, `tools` and `server` (what a model can call), `store` (proposals and the gate, in SQL), `decide` (the person's path), `tracing`, `backtest` and `policies` |
+| `config/` | `actions.toml` (task text and action catalogue), `costs.toml` (cost table), `librechat.yaml` |
+| `sql/` | Tables for the series and the proposals; the forecast query |
+| `compose/` | `stack.override.yml`: loopback ports and LibreChat's wiring, laid over the upstream stack |
+| `scripts/` | `up.sh`, `down.sh`, `check.sh`, the gauge downloads and loader, and `guard.py` |
+| `tests/` | Run against the real ClickHouse, in a scratch database |
+| `data/` | Gauge readings and the agent's kept answers. `data/history/` and `data/cache/forecast/` are not in git |
+| `docs/` | `handback.md`, `timings.md`, `prep-log.md`, `decisions/` |
+| `vendor/` | The two upstream repos, cloned by `scripts/bootstrap.sh`. Not in git, never edited |
+| `PREREG.md` | The backtest's pre-registration. In force |

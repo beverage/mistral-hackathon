@@ -712,7 +712,7 @@ message in its comment. The proposal's status is now `executed`.
 - **`/api/public/v3/scores` leaves the comment out unless asked**: add `fields=core,details`.
 - Showing a proposal prints all 41 figures it cites. On stage that is a page of scrolling.
 
-## Can a team member run it? (Friday 4 December 2026, 16:20 to 16:07)
+## Can a team member run it? (Friday 4 December 2026, 16:00 to 16:08)
 
 Checked from a clean clone in a scratch folder, with the stacks left running. Then pushed to a private GitHub
 repo.
@@ -738,3 +738,43 @@ repo.
 - **Pushed to GitHub as a private repo**, `beverage/mistral-hackathon`, with the `pre-event` tag. A clone from
   GitHub passes the 31 tests. Nobody but Alex has access until he invites someone.
 
+
+## Process plumbing (Friday 4 December 2026, 16:27 to 16:48)
+
+The guard, hooks, pre-commit hook, CI and decisions folder of the last hackathon, ported to this repo. Proved
+from a sibling worktree, made from a snapshot of the work before it was committed.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| The hook, one tool call | 65 to 107 ms | twelve calls; Python starts, three or four `git` calls, two `.env` files read |
+| The guard over every tracked file | 0.24 s | 152 files; the same answer from Python 3.9 and 3.15 |
+| `uv run pytest`, 42 tests | 4.9 s | 11 of them new |
+| The tests against a scratch plain ClickHouse | 4.5 to 4.6 s | 26.3.62.3 and 26.8.54.12: 41 pass, 1 skips (it needs the loaded series) |
+| Two test runs at once, primary checkout and worktree | 4.8 s and 5.3 s | both pass, each in a scratch database of its own |
+
+Tried against the real hook, with this repo and a worktree of it: an edit on `main` is refused, and allowed with
+`GUARD_ALLOW_MAIN=1`; an edit in a worktree is allowed, also from a session started in the primary checkout; a
+second session in that worktree is refused until the first ends; a scratch file outside the repo is allowed;
+`.env`, `vendor/` and `PREREG.md` are refused; a key literal, the value of `MISTRAL_API_KEY` and the stack's
+login password are refused, each named and none printed. The pre-commit hook refused a commit with a key staged
+and let the next one through. From the worktree `up.sh`, `down.sh`, `bootstrap.sh` and `make_env.sh` refused and
+the same 15 containers were running afterwards; `check.sh` passed there; the primary checkout's `.env` was read.
+
+- **GitHub refuses the rule for `main` on this repo.** Rulesets and branch protection answer HTTP 403, "Upgrade
+  to GitHub Pro or make this repository public". A request to allow auto-merge is accepted and the setting
+  stays off. The last hackathon's repo was public. The rule is in the repo as a file, with a test, and is not on.
+- **The hooks came alive in the running agent session** as soon as `.claude/settings.json` was written, without
+  a restart. The first thing the live hook blocked was the agent's own command, and wrongly: a port, a line
+  break written out as backslash-n and an e-mail address further on were read as `user:password@`. The worktree
+  proof had just found the same in the guard's own test file. A backslash now ends the candidate.
+- **A secret's name is matched by its ending, not anywhere in it.** `NEXTAUTH_URL` contains AUTH and holds
+  Langfuse's local address; matched anywhere, every command naming that address would have been blocked.
+- **The guard judges the checkout a file is in, not the folder the session started in.** The last hackathon's
+  judged the session's folder, so a session on `main` could not write a scratch file outside the repo either.
+- **`astral-sh/setup-uv` has no moving major tag.** `@v10` does not exist; the workflow names `v10.4.2`.
+  `actions/checkout@v7` exists.
+- **`up.sh` from a worktree would have cloned a second `vendor/`, generated new passwords and started the same
+  two Compose projects against the old volumes.** Read from the scripts, not tried. The refusal was tried.
+- **A killed test run leaves its scratch database behind** (`SHOW DATABASES LIKE 'hack_test_%'`).
+- Not tried: CI on GitHub (it first runs on the push of this), the Codex hooks, the rule for `main`, and any
+  machine but this one.

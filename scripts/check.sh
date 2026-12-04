@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Verify that both stacks are up and that nothing is published beyond loopback.
-# Exits non-zero if any check fails.
+# Exits non-zero if any check fails. Changes nothing, so it runs from a worktree too.
 set -uo pipefail
+
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 fail=0
 ok()  { echo "ok    $1"; }
@@ -28,13 +30,12 @@ open_ports="$(for project in clickhouse-timeseries-ai agentic-data-stack; do
 done | grep -E '(0\.0\.0\.0|\[::\]):[0-9]+->' || true)"
 if [ -z "$open_ports" ]; then ok "all published ports are loopback only"; else bad "ports published beyond loopback:"; echo "$open_ports"; fi
 
-# 5. vendor/ is unmodified.
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# 5. vendor/ is unmodified. It is the primary checkout's: a worktree has none.
 for name in clickhouse-timeseries-ai agentic-data-stack; do
-  if [ -z "$(git -C "$root/vendor/$name" status --porcelain --untracked-files=no)" ]; then
+  if [ -z "$(git -C "$PRIMARY/vendor/$name" status --porcelain --untracked-files=no 2>&1)" ]; then
     ok "vendor/$name unmodified"
   else
-    bad "vendor/$name has local edits"
+    bad "vendor/$name has local edits, or is missing"
   fi
 done
 

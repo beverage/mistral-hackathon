@@ -6,6 +6,9 @@
 # upstream repos, cloned by scripts/bootstrap.sh
 vendor/
 
+# one person's own agent settings (.claude/settings.json is shared and committed)
+.claude/settings.local.json
+
 # python
 .venv/
 __pycache__/

@@ -5,6 +5,7 @@ proves the loop on one laptop so that Saturday's work is the idea, not the setup
 
 `HANDOFF.md` holds the rules, the loop to prove, the milestones and the working rules. Read it first.
 `docs/handback.md` is where things stood on Friday evening: what broke, and what is left for Saturday, in order.
+`AGENTS.md` holds the rules for changing this repo, for people and for agents; see "Changing the repo" below.
 
 ## From a fresh clone
 
@@ -54,7 +55,7 @@ For a team member who has this repo and nothing else. The repo is private on Git
 
    | Command or address | What it shows |
    | --- | --- |
-   | `uv run pytest` | 31 tests, about 5 s, no call to Mistral |
+   | `uv run pytest` | 42 tests, about 5 s, no call to Mistral |
    | `uv run python -m hack.agent` | One agent run: a forecast, a proposal, a trace. Two calls to Mistral |
    | `uv run python -m hack.decide` | The pending proposals; see Proposals and the approval gate |
    | `http://localhost:3080` | LibreChat; see Chat surface |
@@ -367,6 +368,41 @@ uv run python -m hack.backtest --held-back --agent --detail
 Both refuse if `PREREG.md` is not in force or has uncommitted changes. The database now holds the Kaub level up to
 3 December; a plain `load_series.py` takes the held-back readings out again.
 
+## Changing the repo
+
+One task, one worktree, one pull request, merged when CI is green and without a review. It is the process of
+the last hackathon, where it worked. `AGENTS.md` is the page agents read; `docs/decisions/` holds the decisions.
+
+1. Make a worktree in a sibling folder: `git worktree add ../mistral-hackathon-<task> -b <task>`. It shares the
+   primary checkout's stacks, `.env` and `vendor/`. `up.sh` and `down.sh` refuse to run from it; `check.sh` and
+   the tests run there.
+2. Work, then `uv run pytest`. Each test run has a scratch database of its own, so worktrees do not collide.
+3. Open a pull request. CI runs one job, `check`: the guard over every tracked file, then the tests against a
+   plain ClickHouse.
+4. Green means merge.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Guard | `scripts/guard.py` | Finds keys by their shape, and secrets this machine holds by their value: the Mistral key in the shell, the values in `.env` and in the stack's `.env`. For an agent's edit tools it also refuses `.env` files, `vendor/` and `PREREG.md`, any edit on `main`, and a second agent session in one checkout within 10 minutes |
+| Agent hooks | `.claude/settings.json`, `.codex/hooks.json` | Run the guard before each edit and each shell command of an agent |
+| Pre-commit | `.githooks/pre-commit` | Runs the guard on the staged files. `scripts/bootstrap.sh` switches it on, so `up.sh` does |
+| CI | `.github/workflows/ci.yml` | The `check` job, on every pull request and every push to `main` |
+| Rule for `main` | `.github/rulesets/main.json` | Pull requests only, `check` required, no approval. **Not turned on** |
+| Decisions | `docs/decisions/` | One short file per decision that binds someone else |
+
+- **`main` is not protected on GitHub.** GitHub refuses the rule, and auto-merge, on a private repo on the free
+  plan ("Upgrade to GitHub Pro or make this repository public"). Until one of the two changes, the hooks keep
+  agents off `main` on each laptop, and people keep off it by agreement. To turn the rule on then:
+  `gh api -X POST repos/beverage/mistral-hackathon/rulesets --input .github/rulesets/main.json`.
+- **The guard holds agents, not people, and only their edit tools.** A shell command can still write anywhere.
+- **While Alex works alone**, `GUARD_ALLOW_MAIN=1` in the environment an agent starts from lets it edit on
+  `main`.
+- **Tried on Friday:** every refusal of the hook, in this checkout and from a worktree; the pre-commit hook
+  refusing a staged key; the tests against a plain ClickHouse, 26.3 and 26.8; two test runs at once; the stack
+  scripts refusing from a worktree. Figures are in `docs/timings.md`.
+- **Not tried when this was written:** CI on GitHub, which first runs when this is pushed; the Codex hooks
+  (Codex is not installed here); the rule for `main`.
+
 ## Upstream repos
 
 | Repo | Pinned commit |
@@ -390,6 +426,7 @@ The hosts have not said that either repo is the hackathon's starter kit.
   keys and the login for Langfuse and LibreChat (`LANGFUSE_INIT_USER_EMAIL`, `LANGFUSE_INIT_USER_PASSWORD`).
 - The Compose wrappers in `scripts/lib.sh` stop shell variables from overriding that file. Without this, an
   `OPENAI_API_KEY` set in your shell is passed into the stack's `rag_api` container.
+- `scripts/guard.py` keeps all of these out of agents' tool calls and out of commits; see "Changing the repo".
 
 ## Rules that shape the code
 

@@ -134,13 +134,25 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
 - 15:52: Alex approved the chat's proposal, `p-55de096f`, in a terminal. First decision by a person; the dry
   run and the trace score were recorded. No code changed.
 
-**Making it runnable for a team member** (16:20 to 16:07)
+**Making it runnable for a team member** (16:00 to 16:08)
 
 - `hack/backtest.py`: `--first-run`, with `--held-back`, prints Friday's table again after newer readings are
   loaded. The default still takes every reading loaded, as `PREREG.md` says. One test added.
 - `README.md`: a list "From a fresh clone", and the start order corrected.
 - Checked from a clean clone: the tests pass and the held-back table comes out the same.
 - Pushed to a private GitHub repo, with the `pre-event` tag. Before this the repo had no remote.
+
+**Process plumbing** (16:27 to 16:48). Asked for by Alex at 16:13, listed, and approved at 16:27. Ported from
+the repo of the last hackathon (Alex's own); nothing here is about the idea.
+
+- `scripts/guard.py`: no secrets in an agent's tool calls or in commits; agents do not write `.env`, `vendor/`
+  or `PREREG.md`, do not edit on `main`, and work one session to a checkout.
+- `.claude/settings.json`, `.codex/hooks.json`, `.githooks/pre-commit`: where the guard is called from.
+- `.github/workflows/ci.yml`: one job, `check`. `.github/rulesets/main.json`: the rule for `main`, not on.
+- `AGENTS.md`, `CLAUDE.md`, `docs/decisions/` with five decisions made today.
+- So that worktrees work: a scratch database per test run, the primary checkout's `.env` read from a worktree,
+  and the stack scripts refusing outside the primary checkout.
+- 11 tests added (`tests/test_process.py`); one test now skips, instead of failing, where no series is loaded.
 
 ## Rebuild from an empty repo
 
@@ -182,6 +194,11 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
     `presence_penalty`) and an MCP server of type `streamable-http` at `http://host.docker.internal:8765/mcp`.
     In a Compose override give LibreChat `CONFIG_PATH`, a bind mount of that file and `MISTRAL_API_KEY` with no
     value. In the MCP server allow the `Host` header `host.docker.internal:8765`.
+
+12. Process: one script that reads a tool call as JSON on stdin and answers with a deny decision (key patterns,
+    held secrets by value, `.env`, `vendor/` and `PREREG.md` off limits, no edit on `main`, one session to a
+    checkout by a lock file in the git folder); the same script over staged files as the pre-commit hook and
+    over tracked files as CI's first step; CI with a plain ClickHouse service on port 8125.
 
 The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
 covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside

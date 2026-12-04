@@ -84,13 +84,14 @@ def test_the_agent_is_not_compared_until_it_has_answered_every_time_and_no_gain_
 
 def test_the_agent_is_asked_once_per_decision_time_and_a_failed_call_is_not_kept(tmp_path, monkeypatch):
     monkeypatch.setattr(cache, "ROOT", tmp_path)
-    monkeypatch.setattr(policies, "DATABASE", "hack_test")  # not the backtest's real database
+    scratch = clickhouse.DB
+    monkeypatch.setattr(policies, "DATABASE", scratch)  # not the backtest's real database
     asked, answer = [], {"proposal": {"action_id": "wait_1"}, "proposal_id": "p-1", "trace_id": "t", "error": None,
                          "failed_call": False, "total_s": 1.0, "calls": []}
 
     def run_agent(client, series, origin, effort, tags):
         asked.append((origin, effort, tags))
-        assert clickhouse.DB == "hack_test"
+        assert clickhouse.DB == scratch and scratch.startswith("hack_test_")
         return dict(answer)
 
     monkeypatch.setattr(agent, "run_agent", run_agent)

@@ -167,7 +167,9 @@ def test_the_decide_command_can_reject(monkeypatch):
 
 def test_get_forecast_on_the_real_series_is_stored_and_citable():
     # Needs the model service and the loaded history; the gate tests above need neither.
-    if not clickhouse.rows("SELECT 1 FROM hack.points WHERE series = 'KAUB_W' LIMIT 1"):
+    loaded = (clickhouse.rows("SELECT 1 FROM system.tables WHERE database = 'hack' AND name = 'points'")
+              and clickhouse.rows("SELECT 1 FROM hack.points WHERE series = 'KAUB_W' LIMIT 1"))
+    if not loaded:
         pytest.skip("KAUB_W is not loaded: run scripts/load_series.py")
     shown = tools.get_forecast("KAUB_W", 12, server.clock("KAUB_W"))
     assert [row["ts"] for row in shown["forecast"]] and shown["last_reading"]["ts"]

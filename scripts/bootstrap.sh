@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Clone the two upstream repos into vendor/ at pinned commits.
-# vendor/ is git-ignored and must stay unmodified: customise with the
-# override files in compose/, never by editing vendor/ in place.
+# Clone the two upstream repos into vendor/ at pinned commits, and switch on
+# the pre-commit guard. vendor/ is git-ignored and must stay unmodified:
+# customise with the override files in compose/, never by editing vendor/.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+primary_only
 VENDOR="$ROOT/vendor"
+
+# Commits pass scripts/guard.py --staged first: keys, .env files and vendor/ stay out of them.
+# One setting for the clone and every worktree made from it.
+git -C "$ROOT" config core.hooksPath .githooks 2>/dev/null || true
 
 # name | url | full commit id
 PINS=(

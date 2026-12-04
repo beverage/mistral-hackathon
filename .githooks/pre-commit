@@ -1,0 +1,5 @@
+#!/bin/sh
+# Switched on by scripts/bootstrap.sh (git config core.hooksPath .githooks).
+# Keeps keys, .env files and vendor/ out of commits.
+set -eu
+exec python3 -I "$(git rev-parse --show-toplevel)/scripts/guard.py" --staged

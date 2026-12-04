@@ -6,8 +6,9 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-"$HERE/bootstrap.sh"
 source "$HERE/lib.sh"
+primary_only
+"$HERE/bootstrap.sh"
 
 # Secrets for the stack are generated once into vendor/agentic-data-stack/.env
 # (ignored by that repo's own .gitignore). The upstream script prints secrets,

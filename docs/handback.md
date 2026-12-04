@@ -12,6 +12,10 @@ his LibreChat chat had filed, in a terminal. The decision, the dry run and the `
 trace were then read back from ClickHouse and Langfuse. Four test proposals are still pending. The traces have
 been read through Langfuse's API only; nobody has recorded looking at one in the Langfuse UI.
 
+**Since 16:48 the repo has the process of the last hackathon**: a guard, agent hooks, a pre-commit hook, CI,
+a decisions folder and `AGENTS.md`. Changes go through a worktree and a pull request, merged on green CI with no
+review. The README's "Changing the repo" lists the pieces and what was tried.
+
 ## 1. Timings
 
 All of them are in `docs/timings.md`. The ones that shape Saturday:
@@ -26,7 +30,7 @@ All of them are in `docs/timings.md`. The ones that shape Saturday:
 | Recreating the LibreChat container | 19 s |
 | The held-back backtest, 185 forecasts and 47 agent runs | 11 min 50 s |
 | The same table again, from the kept answers | 2 s |
-| `uv run pytest`, 31 tests | 5 s |
+| `uv run pytest`, 42 tests | 5 s |
 
 Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 tokens in and 45,487 out.
 
@@ -53,6 +57,9 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 | M5 | A failed call to Mistral could have been kept as the agent's answer | Such a run stops the backtest and nothing is stored |
 | M5 | Backtest proposals would have filled the list a person decides from | They go to a database of their own, `hack_backtest` |
 | M6 | The MCP library refused the LibreChat container's requests (HTTP 421) | The server allows the name `host.docker.internal` on its own port |
+| Process | GitHub refuses a rule for `main`, and auto-merge, on a private repo on the free plan | Not fixed. The hooks and agreement hold it until the plan or the visibility changes |
+| Process | `up.sh` from a worktree would have started a second copy of both stacks | `up.sh`, `down.sh`, `bootstrap.sh` and `make_env.sh` refuse outside the primary checkout |
+| Process | Every test run used the one scratch database `hack_test` | Each run has its own, `hack_test_<pid>` |
 
 **Broken and not fixed:**
 
@@ -82,7 +89,15 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 3. Pull the gauge readings: `uv run python -I scripts/pull_pegel.py`. This only saves files.
 4. If anything is committed before 10:30, move the tag and push both: `git tag -f pre-event`, `git push`,
    `git push -f origin pre-event`. The repo is on GitHub, private (`beverage/mistral-hackathon`), since
-   Friday 16:35. A team member needs an invitation to it, then follows "From a fresh clone" in the README.
+   Friday 16:08. A team member needs an invitation to it, then follows "From a fresh clone" in the README.
+   - **An agent session is now refused edits on `main`.** It works in a worktree and opens a pull request
+     (`AGENTS.md`). While Alex works alone, `GUARD_ALLOW_MAIN=1` in the agent's environment lifts that.
+   - **Decide how `main` is held once the team fans out.** GitHub refuses the rule in
+     `.github/rulesets/main.json` on a private repo on the free plan. Three ways, Alex's choice: leave it to
+     the hooks and to agreement; GitHub Pro; or make the repo public once the hosts have answered on prior
+     work. With either of the last two, the README's "Changing the repo" has the command that turns it on.
+   - CI on a private repo uses the account's Actions minutes. A public repo's runs are free.
+   - Set the cutoffs for the day: `AGENTS.md` has a line waiting for them.
 
 **At the opening**
 

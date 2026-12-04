@@ -1,0 +1,29 @@
+{
+  "description": "The same guard as Claude Code (scripts/guard.py): no secrets, no agent writes to .env, vendor/ or PREREG.md, one agent session per worktree and never on main. Trust the hooks once with /hooks.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/guard.py\" --hook",
+            "timeout": 10,
+            "statusMessage": "Checking repo guards"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/guard.py\" --release",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

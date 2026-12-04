@@ -31,6 +31,7 @@ endpoints:
   # ADDED. The model hack/agent.py uses, and no other. The key is not in any file: Compose passes
   # MISTRAL_API_KEY from the shell that starts the stack. Mistral rejects the four dropped parameters
   # (HTTP 422). No title call, so one chat message is one run and nothing else is spent.
+  # reasoning_effort is low, as in hack/agent.py; without it the model uses high. It cannot be "none".
   custom:
     - name: "Mistral"
       apiKey: "${MISTRAL_API_KEY}"
@@ -42,6 +43,8 @@ endpoints:
       titleConvo: false
       modelDisplayLabel: "Mistral"
       dropParams: ["stop", "user", "frequency_penalty", "presence_penalty"]
+      addParams:
+        reasoning_effort: "low"
 
   agents:
     capabilities:

@@ -672,9 +672,10 @@ set; 24 steps, three of them generations with token counts), and ours, `get_fore
 11. **LibreChat records the model call as `ChatOpenAI`**, with empty model parameters. The dropped parameters
     cannot be seen in the trace; that the call succeeded is the evidence.
 
-12. **The chat runs at the model's default reasoning effort, which is high.** `hack/agent.py` uses low. That is
-    most of why one chat answer takes 32 s. `addParams` with `reasoning_effort: low` in `config/librechat.yaml`
-    would make them match. Not done.
+12. **The tested chat ran at the model's default reasoning effort, which is high.** `hack/agent.py` uses low.
+    At 15:41 the endpoint got `addParams` with `reasoning_effort: low` in `config/librechat.yaml`. LibreChat was
+    restarted (healthy after 7 s) and its log shows the setting. **Not tested in a chat yet**, so the 32 s above
+    is still the only measured figure.
 
 Calls to Mistral for this milestone: three by the chat, and four small ones of mine to look at the stream (one
 of them the refused one). 164 today.

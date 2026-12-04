@@ -225,7 +225,8 @@ proposal was stored as pending with `proposed_by = mcp`, and the answer took 32 
   forecast"). Mistral sends the last piece of its reasoning and the first piece of the answer in one streamed
   delta, and LibreChat drops it. The reasoning cannot be switched off for this model. Not fixed; see
   `docs/timings.md`, M6, for what is left to try.
-- The chat runs at the model's default reasoning effort (high); `hack/agent.py` uses low.
+- The chat's reasoning effort is low, as in `hack/agent.py` (`addParams` in `config/librechat.yaml`). It was set
+  after the one tested chat, which ran at the model's default, high. No chat has been sent since.
 - The model copied all 41 forecast figures into the proposal, which made that one call take 23 s.
 - No conversation titles are generated (`titleConvo: false`), so one message is one run.
 - Without `MISTRAL_API_KEY` in the shell that runs `up.sh`, LibreChat starts with no Mistral key. `up.sh` prints

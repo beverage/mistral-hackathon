@@ -20,7 +20,7 @@ All of them are in `docs/timings.md`. The ones that shape Saturday:
 | `./scripts/up.sh`, first time on a machine | 4 min 15 s; upstream warns of 20 min |
 | One forecast from SQL, 4,096 readings of history, 64 hours ahead | 0.5 to 0.6 s |
 | One agent run from `hack/agent.py`, low effort, with the cost table | 12 s median, 24 s longest |
-| One chat answer in LibreChat, default (high) effort | 32 s |
+| One chat answer in LibreChat, at high effort (it is set to low since, not measured again) | 32 s |
 | Recreating the LibreChat container | 19 s |
 | The held-back backtest, 185 forecasts and 47 agent runs | 11 min 50 s |
 | The same table again, from the kept answers | 2 s |
@@ -59,7 +59,8 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
   switched off. Two things are left to try: LibreChat's "disable streaming" switch, or a small pass-through that
   mends that delta.
 - **The chat's model does not see the cost table**, so the chat is not the agent the backtest measured.
-- **The chat runs at high reasoning effort**; the measured agent uses low.
+- **The chat's reasoning effort was high in the one tested chat.** It is set to low since 15:41, as the measured
+  agent uses. No chat has been sent since, so its effect is not measured.
 
 **Not broken, but a result to state plainly:**
 
@@ -92,7 +93,7 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
    `hack.backtest --held-back` cover more days than were pre-registered, with no agent answers for the new ones.
    That was not tried. The printed result is safe in `docs/backtest-held-back.txt`.
 7. **Give the chat the task text and the cost table**, through a saved LibreChat agent or the MCP server's
-   instructions, so that the chat is the measured agent. Set its reasoning effort to low.
+   instructions, so that the chat is the measured agent.
 8. **Work on the 4%.** The forecast missed two fast rises, and the agent followed the median. Leads: the
    upstream gauges (Maxau, Worms, Mainz are loaded up to 15 October) as inputs, and a task text that weighs the
    quantiles against the costs. Develop on readings up to 15 October only.

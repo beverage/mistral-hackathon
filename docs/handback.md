@@ -80,7 +80,9 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
    `./scripts/check.sh`. The MCP server needs the forecast stack, which stays down after a Docker restart
    until `up.sh` runs, and LibreChat connects to the MCP server only when it starts.
 3. Pull the gauge readings: `uv run python -I scripts/pull_pegel.py`. This only saves files.
-4. If anything is committed before 10:30, move the tag: `git tag -f pre-event`.
+4. If anything is committed before 10:30, move the tag and push both: `git tag -f pre-event`, `git push`,
+   `git push -f origin pre-event`. The repo is on GitHub, private (`beverage/mistral-hackathon`), since
+   Friday 16:35. A team member needs an invitation to it, then follows "From a fresh clone" in the README.
 
 **At the opening**
 

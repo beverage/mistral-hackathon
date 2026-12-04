@@ -735,4 +735,6 @@ repo.
 - **The README's start order was wrong from cold** (server, then `up.sh`). Corrected: the server needs the
   forecast stack first.
 - No secret is in the git history: searched for the Langfuse keys, a Mistral key and the stack's login password.
+- **Pushed to GitHub as a private repo**, `beverage/mistral-hackathon`, with the `pre-event` tag. A clone from
+  GitHub passes the 31 tests. Nobody but Alex has access until he invites someone.
 

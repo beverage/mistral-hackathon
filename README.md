@@ -8,7 +8,8 @@ proves the loop on one laptop so that Saturday's work is the idea, not the setup
 
 ## From a fresh clone
 
-For a team member who has this repo and nothing else. In order:
+For a team member who has this repo and nothing else. The repo is private on GitHub
+(`beverage/mistral-hackathon`), so you need an invitation to it first. In order:
 
 1. Check "What you need" below: Docker with 16 GB, `uv`, and the ports free.
 2. Put your Mistral key in the shell you will work in. It goes into no file.

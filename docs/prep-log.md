@@ -78,6 +78,20 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
   `m4-check` or named after a single tool. Two more test proposals are pending (four in all).
 - Generic plumbing. No decision logic was added.
 
+**M5, first part. Pre-registration draft and the forecast layer of the backtest** (11:15 to 12:00)
+
+- `PREREG.md`: a draft, not in force. It fixes the series, the cut-off times, horizons, metrics, baselines, the
+  rule for "beats" and the held-back window, and leaves the cost model open for Alex's figures.
+- `hack/backtest.py`: Timestral against persistence and drift over rolling cut-off times, with the table.
+  `hack/cache.py`: keeps forecasts on disk. `tests/test_backtest.py`: 7 tests.
+- `scripts/load_series.py --held-back`: loads the held-back readings, and refuses while `PREREG.md` is a draft or
+  not committed. `hack.backtest --held-back` refuses the same way.
+- `hack/forecast.py` now writes the forecast span itself, so the backtest and the agent trace forecasts alike.
+- Run on the development period only (16 October 2025 to 13 October 2026). **Nothing has run on the held-back
+  period, and no reading after 15 October is in the database.**
+- No call to Mistral. Layer 2 (the three policies) is not built: it needs the surcharge bands.
+- Generic harness. The decision logic and the cost model are still absent.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:
@@ -102,6 +116,11 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
    `start_as_current_observation(as_type="agent")` for the run, `as_type="generation"` with `usage_details` per
    Mistral call, `as_type="tool"` per tool call, a plain span around the forecast query; `flush()` before exit;
    the decision as `create_score(trace_id=..., data_type="CATEGORICAL")`.
+
+9. Backtest, forecast layer: cut-off times at fixed local clock hours, one `aiForecast` of 256 steps per cut-off
+   time with 4,096 readings of history, scored against the reading at each horizon. Baselines are the last
+   reading, and the last reading plus the last 24 hours' change continued. Compare errors per cut-off time and
+   bootstrap whole days in blocks of five for the interval. Write `PREREG.md` first.
 
 The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
 covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside

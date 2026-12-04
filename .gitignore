@@ -16,3 +16,6 @@ __pycache__/
 
 # long PEGELONLINE history: about 400 MB, re-downloadable (scripts/pull_pegel_history.py)
 data/history/
+
+# answers kept from slow or paid calls (hack/cache.py); rebuilt by running the command again
+data/cache/

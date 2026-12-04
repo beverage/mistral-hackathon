@@ -333,3 +333,92 @@ summary of the result.
   trace with a made-up decision.
 - What the UI shows as a trace's duration once a score is added later.
 - Langfuse Cloud. The switch is three variables in `.env`; it has not been tried.
+
+## M5, first part. Pre-registration draft and the forecast layer (Friday 4 December 2026, 11:15 to 12:00)
+
+Not the done-test yet. `PREREG.md` is a draft, the forecast layer of the backtest runs on the development period,
+and **nothing has run on the held-back period**. The policy layer is not built: it needs the surcharge bands.
+
+### Timings
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `hack.backtest`, development year, first time | 14 min 23 s | 1,400 forecasts made, 49 already cached; 0.62 s each |
+| The same again, from the cache | 3.5 s | no model call; the bootstrap is inside this |
+| `hack.backtest --days 14`, first time | 26 s | 49 forecasts, 0.53 s each |
+| One hundred forecasts while other commands ran on the laptop | 144 s | against about 55 s otherwise |
+| Held-back run, expected | about 2 min | 185 forecasts; not run |
+| `uv run pytest`, 21 tests | 4.9 s | 7 new ones; they call no model |
+| Cache on disk | 44 MB | 1,449 forecasts of 256 steps, 30 kB each |
+
+No call to Mistral in this part.
+
+### Result on the development period
+
+16 October 2025 to 13 October 2026, 1,449 cut-off times (05:00, 11:00, 17:00, 23:00 local). A check of the
+harness, **not evidence**: Timestral may have been trained on these readings. Mean absolute error in cm; the
+difference is Timestral minus persistence, with its 90% interval.
+
+| Horizon | Persistence | Drift | Timestral | Difference | Inside 80% | Inside 98% |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6 h | 2.76 | 2.33 | 1.82 | −0.94 (−1.26 to −0.65) | 78% | 99% |
+| 12 h | 4.98 | 4.27 | 3.50 | −1.48 (−2.07 to −0.95) | 79% | 98% |
+| 24 h | 8.77 | 7.76 | 6.29 | −2.48 (−3.45 to −1.64) | 84% | 99% |
+| 36 h | 12.46 | 12.13 | 9.62 | −2.84 (−4.00 to −1.81) | 85% | 99% |
+| 48 h | 15.86 | 17.01 | 13.11 | −2.75 (−4.15 to −1.48) | 83% | 99% |
+| 60 h | 18.92 | 22.00 | 16.49 | −2.43 (−4.16 to −0.81) | 81% | 98% |
+
+Timestral's median beats both baselines at every horizon by the rule in `PREREG.md`.
+
+History length, on the 363 cut-off times at 05:00 of the same year. Mean absolute error of Timestral's median in
+cm, and seconds per forecast:
+
+| History (readings) | 24 h | 48 h | Inside 80% at 48 h | Seconds per forecast |
+| --- | --- | --- | --- | --- |
+| 512 (5 days) | 6.62 | 13.49 | 74% | 0.21 |
+| 4,096 (43 days), the setting in use | 6.12 | 12.82 | 84% | 0.6 |
+| 8,192 (85 days), the service's limit | 5.85 | 12.28 | 87% | 0.85 |
+
+Persistence on the same cut-off times: 8.65 cm at 24 hours and 15.65 cm at 48. By the same bootstrap, 8,192
+readings are better than 4,096 at 24 hours (−0.27 cm, interval −0.49 to −0.07) and not clearly at 48 hours
+(−0.55 cm, −1.14 to +0.03). 4,096 stays unless Alex changes it before `PREREG.md` is in force.
+
+### Surprises
+
+1. **The year hides months where Timestral does not win.** By month, at 24 hours ahead, its error is far below
+   persistence when the river moves (February 2026: 13.1 cm against 21.2; March: 4.2 against 8.4) and level
+   with it or slightly worse when the river is calm (April: 4.4 against 4.3; August: 5.6 against 5.4). On the
+   last 13 days of the development period (1 to 13 October, 49 cut-off times) it **loses** at 24, 36, 48 and
+   60 hours: 4.9 cm against 4.1 at 24 hours. The held-back period can go either way. That is why the rule for
+   "beats" was written down first.
+2. **The held-back period starts at extreme low water.** The mean Kaub level over 1 to 13 October 2026 was 6 cm,
+   after 23 cm in September and 33 cm in August.
+3. **The intervals are about as wide as they claim** over the year: the 80% interval held the outcome 78% to 85%
+   of the time, the 98% interval 98% to 99%. By month the 80% interval at 48 hours ranges from 63% (February) to
+   98% (March).
+4. **There is no daily cycle**, so no seasonal naive baseline. Over two development years the mean level by hour
+   of day stays within 0.2 cm of the day's mean, and "same time yesterday" is never better than persistence.
+   The second baseline is drift (the last 24 hours' change, continued). It beats persistence up to 36 hours and
+   loses beyond.
+5. **A forecast does not depend on the horizon asked for, and is the same when asked twice.** 256, 192 and 96
+   steps from the same cut-off time agree to the last digit. So one stored 256-step forecast serves every
+   horizon, and the backtest scores exactly the numbers the agent is shown.
+6. **A baseline's pinball loss carries no new information.** Scored at the levels 0.1, 0.5 and 0.9, a single
+   number's pinball loss is exactly half its absolute error.
+7. **The model service is slowed by anything else on the laptop.** It uses about two cores. Do not run other
+   work during a timed backtest.
+8. **Cut-off times follow the local clock**, so they shift in UTC when the clocks change on 25 October 2026:
+   05:00 local is 03:00 UTC before and 04:00 UTC after. A test covers it.
+9. **A trace with 1,401 observations is stored without trouble.** The root holds the whole table. Langfuse's
+   read API returns 100 observations per page.
+10. **The forecast span moved** from `hack/tools.py` into `hack/forecast.py`, so every forecast is traced the same
+    way whether the agent or the backtest asks for it.
+11. **More history helps a little, and too little hurts.** See the table above. Five days of history widen
+    the error by about half a centimetre at 24 hours and make the 80% interval too narrow.
+
+### Not done
+
+- Nothing on the held-back period. `PREREG.md` is a draft with five open items (its section 9).
+- Layer 2: the default policy, the agent and perfect hindsight.
+- The block length of the bootstrap (5 days) is a judgement, not something tuned or tested.
+- The backtest traces have not been looked at in the Langfuse UI.

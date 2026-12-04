@@ -5,13 +5,9 @@ The MCP server (hack/server.py) and the Mistral loop (hack/agent.py) both wrap
 these, so there is one implementation of each tool.
 
 Every call is traced (hack/tracing.py): one observation per tool call, and
-inside get_forecast a span for the forecast itself, which no SDK would trace
-for us because it is SQL, not an LLM call.
+inside get_forecast a span for the forecast itself (hack/forecast.py).
 """
-import os
 from datetime import datetime
-
-from langfuse import get_client
 
 from hack import catalogue, store, tracing
 from hack.forecast import QUANTILES, fetch_forecast, last_reading
@@ -20,18 +16,6 @@ STEP_S = 900  # seconds between readings
 CONTEXT = 4096  # readings of history the forecast model is given
 EVERY_HOURS = 6  # a model sees one forecast row per this many hours
 MAX_HORIZON_HOURS = 64  # the model service forecasts at most 256 steps
-
-# The model service does not report which model it runs. This is what scripts/lib.sh starts it with.
-FORECAST_MODEL = os.environ.get("TIMESERIES_MODEL", "timestral-209m")
-
-
-def forecast_summary(steps: list[dict]) -> dict:
-    """A few numbers that say what the forecast looks like, for the trace."""
-    first, last = steps[0], steps[-1]
-    return {"steps": len(steps), "first_ts": first["ts"], "last_ts": last["ts"],
-            "median_first": first["median"], "median_last": last["median"],
-            "median_min": min(s["median"] for s in steps), "median_max": max(s["median"] for s in steps),
-            "q10_last": last["q10"], "q90_last": last["q90"]}
 
 
 @tracing.tool
@@ -46,13 +30,7 @@ def get_forecast(series: str, horizon_hours: int, asof: datetime) -> dict:
         return {"error": str(error)}
     horizon = horizon_hours * 3600 // STEP_S
     per_row = EVERY_HOURS * 3600 // STEP_S
-    with get_client().start_as_current_observation(
-            name="timestral-forecast", as_type="span",
-            input={"series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "horizon": horizon,
-                   "context": CONTEXT, "step_s": STEP_S},
-            metadata={"model": FORECAST_MODEL, "called_through": "aiForecast() in ClickHouse"}) as span:
-        steps = fetch_forecast(series, asof, horizon, context=CONTEXT, step_s=STEP_S)
-        span.update(output=forecast_summary(steps))
+    steps = fetch_forecast(series, asof, horizon, context=CONTEXT, step_s=STEP_S)
     shown = {
         "last_reading": latest,
         "forecast": [{k: v for k, v in row.items() if k != "step"}

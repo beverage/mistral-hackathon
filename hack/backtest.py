@@ -1,0 +1,242 @@
+"""Backtest, layer 1: Timestral against naive baselines over rolling cut-off times.
+
+    uv run python -m hack.backtest               # development period: a check of the harness
+    uv run python -m hack.backtest --held-back   # the pre-registered run
+
+PREREG.md fixes what is measured and what counts as better; the constants
+below are that file in code. The held-back readings reach the database only
+through `scripts/load_series.py --held-back`, which refuses until PREREG.md is
+in force.
+
+Forecasts are kept in data/cache/, so printing the table again calls no model.
+Each run is one Langfuse trace tagged `backtest`, with a span per forecast made.
+
+Layer 2 (the default policy, the agent, perfect hindsight) is not built yet.
+"""
+import argparse
+import random
+import subprocess
+import sys
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from langfuse import get_client, propagate_attributes
+
+from hack import forecast, tools, tracing
+from hack.cache import cached
+from hack.clickhouse import run
+
+ROOT = Path(__file__).resolve().parent.parent
+
+ZONE = ZoneInfo("Europe/Berlin")
+CLOCK_HOURS = (5, 11, 17, 23)  # local time; 05:00 is when the level is read for the loading day
+HORIZONS_H = (6, 12, 24, 36, 48, 60)
+PRIMARY_H = (24, 48)
+STEPS = 256  # 64 hours, the longest forecast the model service gives
+LEVELS = (("q10", 0.1), ("median", 0.5), ("q90", 0.9))  # pinball loss is the mean over these
+
+DEV_END = datetime(2026, 10, 15, 21, 45)  # UTC. 15 October 23:45 local: the last development reading
+DEV_FIRST = date(2025, 10, 16)  # the development run covers the year before the held-back period
+HELD_BACK_FIRST = date(2026, 10, 16)
+
+BLOCK_DAYS, RESAMPLES, SEED = 5, 2000, 20261204  # the bootstrap behind "beats" and "loses"
+
+
+def cut_offs(first: date, last_reading: datetime) -> list[tuple[date, datetime]]:
+    """(local day, UTC time) for every clock hour from `first` on whose whole forecast window is in the data."""
+    latest = last_reading - timedelta(seconds=STEPS * tools.STEP_S)
+    found, day = [], first
+    while True:
+        for hour in CLOCK_HOURS:
+            utc = datetime(day.year, day.month, day.day, hour, tzinfo=ZONE).astimezone(timezone.utc)
+            if utc.replace(tzinfo=None) > latest:
+                return found
+            found.append((day, utc.replace(tzinfo=None)))
+        day += timedelta(days=1)
+
+
+def readings(series: str, first: datetime, last: datetime) -> dict[datetime, float]:
+    text = run("SELECT ts, value FROM hack.points WHERE series = {series:String} "
+               "AND ts >= {first:DateTime('UTC')} AND ts <= {last:DateTime('UTC')} ORDER BY ts FORMAT TSV",
+               {"series": series, "first": f"{first:%Y-%m-%d %H:%M:%S}", "last": f"{last:%Y-%m-%d %H:%M:%S}"},
+               timeout_s=120)
+    return {datetime.fromisoformat(ts): float(value)
+            for ts, value in (line.split("\t") for line in text.splitlines())}
+
+
+def pinball(outcome: float, quantile: float, level: float) -> float:
+    return level * (outcome - quantile) if outcome >= quantile else (1 - level) * (quantile - outcome)
+
+
+def compare(values: dict[datetime, float], origin: datetime, steps: list[dict]) -> dict[int, dict]:
+    """Per horizon, how Timestral and the baselines did for one cut-off time.
+
+    A horizon is left out if a reading it needs is missing.
+    """
+    last, day_before = values.get(origin), values.get(origin - timedelta(hours=24))
+    found = {}
+    for hours in HORIZONS_H:
+        outcome, row = values.get(origin + timedelta(hours=hours)), steps[hours * 3600 // tools.STEP_S - 1]
+        if last is None or day_before is None or outcome is None:
+            continue
+        found[hours] = {
+            "persistence": abs(outcome - last),
+            "drift": abs(outcome - (last + (last - day_before) * hours / 24)),
+            "timestral": abs(outcome - row["median"]),
+            "pinball": sum(pinball(outcome, row[name], level) for name, level in LEVELS) / len(LEVELS),
+            "in80": row["q10"] <= outcome <= row["q90"],
+            "in98": row["q01"] <= outcome <= row["q99"],
+        }
+    return found
+
+
+def interval(by_day: list[list[float]], seed: str) -> tuple[float, float]:
+    """90% interval for the mean of all values, resampling whole days in blocks of BLOCK_DAYS in a row.
+
+    Blocks, because forecasts from neighbouring cut-off times miss in the same
+    direction; resampling them one by one would make the interval too narrow.
+    """
+    rng, days = random.Random(seed), len(by_day)
+    sums, counts = [sum(day) for day in by_day], [len(day) for day in by_day]
+    blocks = -(-days // BLOCK_DAYS)  # enough blocks to cover the period once
+    means = []
+    while len(means) < RESAMPLES:
+        starts = [rng.randrange(days) for _ in range(blocks)]
+        picked = [(start + k) % days for start in starts for k in range(BLOCK_DAYS)]  # wraps round at the end
+        if n := sum(counts[day] for day in picked):
+            means.append(sum(sums[day] for day in picked) / n)
+    means.sort()
+    return means[RESAMPLES // 20], means[RESAMPLES - RESAMPLES // 20 - 1]
+
+
+def verdict(low: float, high: float) -> str:
+    return "beats" if high < 0 else "loses" if low > 0 else "no clear difference"
+
+
+def summarise(days: list[date], scored: list[tuple[date, dict[int, dict]]]) -> list[dict]:
+    """One row per horizon: the means, and Timestral's error against each baseline with its interval."""
+    table = []
+    for hours in HORIZONS_H:
+        rows = [(day, result[hours]) for day, result in scored if hours in result]
+        if not rows:
+            continue
+        line = {"horizon_h": hours, "n": len(rows)}
+        for name in ("persistence", "drift", "timestral", "pinball", "in80", "in98"):
+            line[name] = sum(row[name] for _, row in rows) / len(rows)
+        for baseline in ("persistence", "drift"):
+            by_day = [[row["timestral"] - row[baseline] for day, row in rows if day == this] for this in days]
+            low, high = interval(by_day, f"{SEED}-{hours}-{baseline}")
+            line[f"against_{baseline}"] = {"difference": line["timestral"] - line[baseline], "low": low,
+                                           "high": high, "verdict": verdict(low, high)}
+        table.append(line)
+    return table
+
+
+def prereg() -> tuple[str, str]:
+    """PREREG.md's status line and the commit it was last changed in (with a mark if it has changed since)."""
+    path = ROOT / "PREREG.md"
+    status = next((line[8:].strip() for line in path.read_text().splitlines() if line.startswith("Status: ")),
+                  "no status line") if path.exists() else "missing"
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(ROOT), *args, "--", "PREREG.md"],
+                              capture_output=True, text=True).stdout.strip()
+
+    commit = git("log", "-1", "--format=%h") or "not committed"
+    return status, commit + (", with uncommitted changes" if git("status", "--porcelain") else "")
+
+
+def show(table: list[dict]) -> None:
+    def against(cell: dict) -> str:
+        return f"{cell['difference']:+6.2f} ({cell['low']:+.2f} to {cell['high']:+.2f})  {cell['verdict']}"
+
+    print("\nMean absolute error, cm. Timestral against a baseline: the difference with its 90% interval. "
+          "Below zero is better.")
+    print(f"{'horizon':>7} {'n':>5} {'persistence':>12} {'drift':>7} {'Timestral':>10}   "
+          f"{'against persistence':<42} against drift")
+    for line in table:
+        mark = "*" if line["horizon_h"] in PRIMARY_H else " "
+        print(f"{line['horizon_h']:>4} h{mark} {line['n']:>5} {line['persistence']:>12.2f} {line['drift']:>7.2f} "
+              f"{line['timestral']:>10.2f}   {against(line['against_persistence']):<42} "
+              f"{against(line['against_drift'])}")
+    print("* primary horizons")
+
+    print("\nPinball loss (mean over the levels 0.1, 0.5, 0.9; a baseline's is half its absolute error) "
+          "and how often the outcome was inside Timestral's intervals.")
+    print(f"{'horizon':>7} {'persistence':>12} {'drift':>7} {'Timestral':>10} {'inside 80%':>11} {'inside 98%':>11}")
+    for line in table:
+        print(f"{line['horizon_h']:>4} h  {line['persistence'] / 2:>12.2f} {line['drift'] / 2:>7.2f} "
+              f"{line['pinball']:>10.2f} {line['in80']:>10.0%} {line['in98']:>10.0%}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Backtest the forecast against naive baselines and print the table.")
+    parser.add_argument("--series", default="KAUB_W")
+    parser.add_argument("--held-back", action="store_true",
+                        help="the pre-registered run on readings after 15 October 2026")
+    parser.add_argument("--days", type=int,
+                        help="development period only: the last DAYS days of it, not the whole year")
+    args = parser.parse_args()
+    if args.held_back and (args.days or args.series != "KAUB_W"):
+        parser.error("PREREG.md fixes the held-back run: KAUB_W, the whole window. --days and --series do not apply.")
+
+    status, commit = prereg()
+    if args.held_back and (status != "in force" or "uncommitted" in commit or commit == "not committed"):
+        print(f"REFUSED: PREREG.md must be in force and committed first. It is: {status} ({commit}).",
+              file=sys.stderr)
+        return 2
+    first_day = HELD_BACK_FIRST if args.held_back else DEV_FIRST
+    if args.days:
+        first_day = DEV_END.date() - timedelta(days=args.days)
+    start = datetime(first_day.year, first_day.month, first_day.day) - timedelta(days=2)
+    values = readings(args.series, start, datetime(2100, 1, 1) if args.held_back else DEV_END)
+    if not values or (args.held_back and max(values) <= DEV_END):
+        print("ERROR: the readings are not in the database. For the held-back period: "
+              "uv run python -I scripts/load_series.py --held-back", file=sys.stderr)
+        return 1
+    origins = cut_offs(first_day, max(values))
+    days = sorted({day for day, _ in origins})
+    period = "held-back period" if args.held_back else "development period: a check of the harness, not evidence"
+
+    print(f"Backtest, layer 1: {args.series}, {period}")
+    print(f"PREREG.md: {status} ({commit})")
+    print(f"{len(origins)} cut-off times, {origins[0][1]:%Y-%m-%d %H:%M} to {origins[-1][1]:%Y-%m-%d %H:%M} UTC, "
+          f"readings up to {max(values):%Y-%m-%d %H:%M} UTC. Each forecast: {tools.CONTEXT} readings of history, "
+          f"{STEPS} steps ahead, {forecast.MODEL}.")
+
+    started, made, scored = time.monotonic(), 0, []
+    with propagate_attributes(trace_name="backtest-forecast",
+                              tags=["backtest", "held-back" if args.held_back else "development"]), \
+         get_client().start_as_current_observation(
+             name="backtest-forecast", as_type="span",
+             input={"series": args.series, "period": period, "cut_offs": len(origins),
+                    "first": f"{origins[0][1]:%Y-%m-%d %H:%M:%S}", "last": f"{origins[-1][1]:%Y-%m-%d %H:%M:%S}",
+                    "context": tools.CONTEXT, "steps": STEPS, "prereg": f"{status} ({commit})"}) as root:
+        for count, (day, origin) in enumerate(origins, 1):
+            def fetch(origin=origin):
+                nonlocal made
+                made += 1
+                return forecast.fetch_forecast(args.series, origin, STEPS,
+                                               context=tools.CONTEXT, step_s=tools.STEP_S)
+            key = {"series": args.series, "asof": f"{origin:%Y-%m-%d %H:%M:%S}", "context": tools.CONTEXT,
+                   "steps": STEPS, "step_s": tools.STEP_S, "model": forecast.MODEL}
+            scored.append((day, compare(values, origin, cached("forecast", key, fetch))))
+            if count % 100 == 0:
+                print(f"  {count} of {len(origins)} forecasts, {time.monotonic() - started:.0f} s", file=sys.stderr)
+        table = summarise(days, scored)
+        root.update(output={"forecasts_made": made, "from_cache": len(origins) - made, "table": table})
+        trace_id = tracing.current_trace_id()
+    dropped = len(origins) * len(HORIZONS_H) - sum(line["n"] for line in table)
+    print(f"{made} forecasts made in {time.monotonic() - started:.0f} s, {len(origins) - made} from the cache. "
+          f"{dropped} comparisons dropped for a missing reading.")
+    show(table)
+    print("\nLayer 2 (default policy, agent, perfect hindsight): not built yet. It needs the cost model.")
+    print(f"trace: {tracing.trace_url(trace_id)}")
+    tracing.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

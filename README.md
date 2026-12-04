@@ -72,8 +72,8 @@ uv run python -I scripts/load_series.py
   `--accept-terms` means.
 - **Quality:** the readings are unchecked raw data, and WSV accepts no liability for them.
 - **Held back:** readings after 15 October 2026 are the backtest's unseen period (`HANDOFF.md`, M5). Nothing is
-  tuned on them, and nothing runs on them before `PREREG.md` is committed. The loader skips them, so they are
-  on disk but not in the database.
+  tuned on them, and nothing runs on them before `PREREG.md` is in force. The loader skips them unless given
+  `--held-back`, so they are on disk but not in the database (see Backtest).
 - `./scripts/down.sh --volumes` deletes `hack.points`. Run `load_series.py` again afterwards.
 
 ## Forecast from SQL
@@ -152,7 +152,7 @@ is in `vendor/agentic-data-stack/.env` (see Secrets).
 | `agent-run` | The run: series, time and effort in; proposal id and action out | `hack/agent.py` |
 | `mistral-chat`, one per model call | A generation: messages, answer, token counts, reasoning effort | `hack/agent.py` |
 | `get_forecast`, `propose_action` | The tool calls, with arguments and results | `hack/tools.py` |
-| `timestral-forecast`, inside `get_forecast` | The forecast: model, horizon, context and a summary of the result | `hack/tools.py` |
+| `timestral-forecast`, inside `get_forecast` | The forecast: model, horizon, context and a summary of the result | `hack/forecast.py` |
 | score `human_decision` | `approved` or `rejected`; the comment says who, when and what the dry run logged | `hack/decide.py` |
 
 - The proposal row keeps its trace id (`proposals.trace_id`), which is how `hack.decide` finds the trace.
@@ -171,6 +171,40 @@ uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "level fell 9 cm, a
 - Tool calls through the MCP server are traced one trace per call, not one per conversation.
 - This Langfuse answers 404 on the old read endpoints. To read traces from code, use
   `/api/public/v2/observations?traceId=...` and `/api/public/v3/scores?traceId=...`.
+
+## Backtest
+
+`PREREG.md` fixes what the backtest measures and what counts as better. **It is a draft until Alex has checked it.**
+Until it reads `Status: in force` and that version is committed, nothing can run on readings after 15 October 2026.
+
+```bash
+uv run python -m hack.backtest
+uv run python -m hack.backtest --days 30
+```
+
+Both run on the development period, as a check of the harness. The first covers the year up to 13 October 2026:
+1,449 forecasts, about 13 minutes the first time and a few seconds after that. `--days 30` covers the last 30 days.
+
+- **Layer 1 only so far.** Timestral's median against persistence ("tomorrow equals today") and drift, 6 to 60 hours
+  ahead: mean absolute error, pinball loss, and how often the outcome fell inside the 80% and 98% intervals. Layer 2
+  (default policy, agent, perfect hindsight) needs the cost model and is not built.
+- **Cut-off times** are 05:00, 11:00, 17:00 and 23:00 local time on every day whose 64-hour forecast window lies
+  within the data.
+- **"Beats" and "loses"** come from a 90% interval on the difference in error, from a bootstrap over blocks of five
+  days. Anything else is "no clear difference".
+- **Forecasts are kept** in `data/cache/` (git-ignored), so printing the table again calls no model. Delete that
+  folder after reloading a series.
+- **Each run is one Langfuse trace** tagged `backtest`, with a span per forecast made.
+
+The held-back run, once `PREREG.md` is in force:
+
+```bash
+uv run python -I scripts/load_series.py --held-back
+uv run python -m hack.backtest --held-back
+```
+
+Both refuse while `PREREG.md` is a draft or has uncommitted changes. A plain `load_series.py` afterwards takes the
+held-back readings out of the database again.
 
 ## Upstream repos
 

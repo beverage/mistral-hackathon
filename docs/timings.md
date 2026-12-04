@@ -685,5 +685,26 @@ of them the refused one). 164 today.
 - The handoff's open question, whether LibreChat's saved agents can use a custom endpoint, is untested. A plain
   chat with the MCP server ticked does not need a saved agent.
 - What LibreChat does when the MCP server restarts under it was not tried.
-- Approving the proposal from this chat: it is pending with the four earlier ones.
+- Looking at the approved proposal's trace and score in the Langfuse UI.
+- Rejecting or approving the four earlier test proposals. They are still pending.
+
+### The approval (15:52)
+
+Alex approved `p-55de096f` in a terminal: `uv run python -m hack.decide p-55de096f approve`. This is the first
+decision a person recorded on a real proposal, which M4 had left open, and it closes the loop: chat, forecast,
+proposal, pending, approval, dry run, trace.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| The approve command, as the shell timed it | 0.7 s | prints the proposal, the decision, the dry run and the trace address |
+| From the decision row to the dry-run row | 26 ms | 14:52:46.466 to 14:52:46.492 UTC |
+| Listing the pending proposals | 1.0 s | |
+| Showing one proposal | 0.3 s | |
+
+Read back afterwards: one row in `hack.decisions` (approved, by `alexbeverage`), one row in `hack.action_log`
+(`dry_run = 1`), and on trace `bbf9ee0d...` the score `human_decision = approved`, with who, when and the dry-run
+message in its comment. The proposal's status is now `executed`.
+
+- **`/api/public/v3/scores` leaves the comment out unless asked**: add `fields=core,details`.
+- Showing a proposal prints all 41 figures it cites. On stage that is a page of scrolling.
 

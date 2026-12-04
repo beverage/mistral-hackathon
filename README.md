@@ -213,6 +213,7 @@ Then, in the browser (the login is in `vendor/agentic-data-stack/.env`, see Secr
 
 **Tested with one chat** (Alex, 4 December 2026, 14:43): the model called `get_forecast` and `propose_action`, the
 proposal was stored as pending with `proposed_by = mcp`, and the answer took 32 s with three calls to Mistral.
+At 15:52 Alex approved that proposal with `hack.decide`; the dry run and the score on its trace were recorded.
 
 - The forecast starts from the newest reading in the database, not from the wall clock.
 - The MCP timeout is 60 s (`timeout` in `config/librechat.yaml`). A forecast takes about half a second.

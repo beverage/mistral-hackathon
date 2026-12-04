@@ -7,8 +7,10 @@ Large 4 proposing one action, a pending proposal, a person's decision in a termi
 in Langfuse. LibreChat is the demo surface. The backtest ran once on the held-back period under a committed
 pre-registration.
 
-**One step of that loop has not been done on a real proposal by a person: the approval.** The gate is proved by
-tests. Five proposals are pending, and nobody has yet looked at a trace in the Langfuse UI.
+**Every step has now been done once with a person in it.** At 15:52 Alex approved `p-55de096f`, the proposal
+his LibreChat chat had filed, in a terminal. The decision, the dry run and the `human_decision` score on the
+trace were then read back from ClickHouse and Langfuse. Four test proposals are still pending. The traces have
+been read through Langfuse's API only; nobody has recorded looking at one in the Langfuse UI.
 
 ## 1. Timings
 
@@ -103,9 +105,11 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 
 **For the demo**
 
-11. **Rehearse the approval once.** `uv run python -m hack.decide` lists the pending proposals;
-    `uv run python -m hack.decide p-55de096f approve` records a decision and a dry run. Then look at the trace
-    and its `human_decision` score in Langfuse. This is the one step no person has done yet.
+11. **The approval** is `uv run python -m hack.decide` to list the pending proposals, the same with an id to
+    show one, and with `approve` or `reject` after the id to decide. It was done once on Friday, on
+    `p-55de096f`. Still to do before the demo: open that trace in the Langfuse UI and see how the
+    `human_decision` score looks there. Showing a proposal prints every figure it cites, 41 lines for a chat's
+    proposal, so it scrolls.
 12. Say on stage that an approved action lands in a table and a readable message, and nothing else happens.
 
 ## 4. Five lines for Alex's notes
@@ -113,7 +117,7 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 1. The loop runs on the laptop: `./scripts/up.sh`, `./scripts/check.sh`; forecast from SQL in 0.5 s, agent run
    in 12 s, one LibreChat answer in 32 s; start `uv run python -m hack.server` before LibreChat.
 2. LibreChat is the demo surface: Mistral Large 4 plus our MCP server with three tools, none of which approves;
-   approval is `uv run python -m hack.decide` in a terminal, and I have not yet done it once myself.
+   approval is `uv run python -m hack.decide` in a terminal, done once on Friday (`p-55de096f`).
 3. Backtest, pre-registered, 16 October to 1 December: Timestral beats "tomorrow equals today" at 24 hours
    (8.5 against 11.0 cm) and shows no clear difference at 48 hours (17.2 against 19.8 cm).
 4. Decision layer: default 37,290, agent 37,095, hindsight 32,580 euros per 40' container; the agent captured 4%

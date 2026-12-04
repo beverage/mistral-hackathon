@@ -5,12 +5,16 @@
 There is no tool here that approves, rejects or executes. A person decides
 with `python -m hack.decide`.
 
+Each tool call is a Langfuse trace of its own; nothing here ties the calls of
+one conversation together.
+
 Forecasts start from the newest reading in the database. Set HACK_ASOF
 ("YYYY-MM-DD HH:MM:SS", UTC) to replay an earlier moment.
 """
 import os
 from datetime import datetime
 
+from langfuse import get_client
 from mcp.server.mcpserver import MCPServer
 
 from hack import catalogue, store, tools
@@ -71,4 +75,7 @@ def get_proposal(proposal_id: str) -> dict:
 
 if __name__ == "__main__":
     store.init()
+    # Start tracing now. The MCP SDK emits a span of its own per tool call once tracing is on;
+    # starting here makes every call's trace look the same, the first included.
+    get_client()
     mcp.run("streamable-http", host=HOST, port=PORT)

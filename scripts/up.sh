@@ -51,5 +51,8 @@ step "agentic data stack" stack_compose up -d
 step "wait for Langfuse"  wait_http "http://127.0.0.1:3000/api/public/health" 600
 step "wait for LibreChat" wait_http "http://127.0.0.1:3080/health" 600
 
+# .env for our own code: where its Langfuse traces go.
+"$HERE/make_env.sh"
+
 echo
 echo "up. Run scripts/check.sh to verify."

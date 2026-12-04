@@ -34,7 +34,9 @@ class NotApproved(Exception):
 
 
 def init() -> None:
-    """Create the database and tables if they are missing."""
+    """Create the database and tables if they are missing.
+
+    The schema file is split on semicolons, so it must have none inside a comment."""
     for statement in SCHEMA.read_text().split(";"):
         if statement.strip():
             run(statement)

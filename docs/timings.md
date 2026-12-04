@@ -267,3 +267,69 @@ one citing an invented figure is refused and not stored; calling `approve_propos
    accident. Anyone with a shell here can decide, under any name.
 10. **Forecasts shown to a model are stored**, and a proposal points at one. That is how a figure is checked
     against what the model was shown without keeping state in the server, and it leaves an audit record.
+
+## M4. Langfuse tracing (Friday 4 December 2026, 01:00)
+
+Local Langfuse 4.93 from the Agentic Data Stack, Python SDK `langfuse` 5.3. Checked by reading the traces back
+through Langfuse's public API, not in the UI.
+
+### Timings
+
+| What | Time |
+| --- | --- |
+| Agent run at low effort, traced (two runs) | 5.9 s and 5.7 s |
+| The same before tracing (M3) | 5.3 s |
+| Timestral span inside `get_forecast` (horizon 240 and 256, context 4,096) | 0.44 s and 0.62 s |
+| Recording a decision as a score, flush included | 0.09 s |
+| Adding a score afterwards, flush included | 0.01 s |
+| Trace readable through the API after the run | under 8 s |
+| Scores readable through the API | between 8 and 20 s |
+| Langfuse unreachable: a traced tool call | 0.12 s, unaffected |
+| Langfuse unreachable: a flush | 3.4 s, then the data is dropped with a log line |
+| `uv run pytest`, 14 tests, tracing off | 4.0 s |
+
+Two runs cannot show what tracing costs; the difference from M3 is within the spread of the Mistral calls.
+4 calls to Mistral Large 4 in this milestone, about 4,300 input and 1,000 output tokens.
+
+One trace of an agent run holds six observations: the run (`agent-run`, type agent), two `mistral-chat`
+generations with model, reasoning effort and token counts, the `get_forecast` and `propose_action` tool calls,
+and inside `get_forecast` a `timestral-forecast` span with series, as-of time, horizon, context, model name and a
+summary of the result.
+
+### Surprises
+
+1. **This Langfuse runs in "v4 events-only mode".** `GET /api/public/traces` and `/api/public/observations`
+   answer 404. Reading works through `/api/public/v2/observations?traceId=...` and `/api/public/v3/scores`.
+   Most examples on the web use the old endpoints.
+2. **The SDK is at 5.3 and the calls have changed.** There is no `start_as_current_span` and no
+   `update_current_trace`. It is `start_as_current_observation(name=..., as_type="agent" | "generation" | "tool" |
+   "span")`, and the trace's name and tags are set with `propagate_attributes(trace_name=..., tags=[...])`
+   wrapped around the first observation.
+3. **Anything added to a finished trace becomes a second root.** `create_event(trace_context={"trace_id": ...})`
+   marks the new event as a root of the trace, even with a parent span id, and that event carries its own trace
+   name (`human-decision`) and no tags. The trace then has two roots that disagree about its name. So the human
+   decision is a **score** (`human_decision`, categorical, with who, when and the dry-run message in the
+   comment), not a node in the tree. A score leaves the trace as it was.
+4. **A time without a zone is shown as local time.** The SDK wrote our UTC `asof` as `03:00:00+01:00`. Tool inputs
+   now carry times as text. The first M4 trace (`1c5c16a2...`, proposal `p-3e955cd9`) still shows the wrong offset.
+5. **The MCP SDK emits OpenTelemetry spans of its own**, and Langfuse collects them once its client exists. A
+   tool call through our MCP server shows as two nested `get_forecast` nodes: the MCP SDK's (no input or output)
+   and ours beneath it. The server now starts the Langfuse client at start-up so every call looks the same.
+6. **Through MCP each tool call is its own trace.** Nothing ties `get_forecast` and `propose_action` of one
+   conversation together; the proposal row keeps the trace of its `propose_action` call. One trace per run exists
+   only for `hack/agent.py`. Joining LibreChat's own traces to ours is M6 work.
+7. **The model service does not say which model it runs.** The span's model name comes from `TIMESERIES_MODEL`,
+   default `timestral-209m`, the same default `scripts/lib.sh` starts the service with.
+8. **An empty value in `.env` would hide a key exported in the shell** under `uv run --env-file`. So
+   `hack/__init__.py` reads `.env` itself, skips empty values and never overrides a variable that is already set.
+9. **`sql/proposals.sql` is split on semicolons.** A semicolon inside a SQL comment broke table creation; the
+   tests caught it.
+10. **Langfuse has no price for `mistral-large-4`**, so traces show token counts and no cost.
+
+### Not verified
+
+- **The Langfuse UI.** Nobody has looked at these traces in the browser yet, and a person's decision has not been
+  recorded on a real proposal: that needs Alex at a terminal. `record_decision` was exercised on a throwaway
+  trace with a made-up decision.
+- What the UI shows as a trace's duration once a score is added later.
+- Langfuse Cloud. The switch is three variables in `.env`; it has not been tried.

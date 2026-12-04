@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS {db:Identifier}.proposals
     reason      String,
     figures     String,
     proposed_by LowCardinality(String),
-    trace_id    String DEFAULT ''
+    trace_id    String DEFAULT ''  -- the Langfuse trace the proposal was made in
 )
 ENGINE = MergeTree
 ORDER BY (created_at, proposal_id);

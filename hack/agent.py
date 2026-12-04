@@ -9,7 +9,11 @@ the model can change neither, so it cannot look past `asof`. propose_action
 stores one action id from config/actions.toml, a reason and the figures it
 relied on, as a pending proposal. A person then decides: `python -m hack.decide`.
 
-Needs MISTRAL_API_KEY in the environment.
+Each run is one Langfuse trace: a generation per Mistral call, an observation
+per tool call, and inside get_forecast a span for the Timestral forecast. The
+proposal row keeps the trace id.
+
+Needs MISTRAL_API_KEY in the environment or in .env.
 """
 import argparse
 import json
@@ -19,9 +23,10 @@ import sys
 import time
 from datetime import datetime, timedelta
 
+from langfuse import get_client, propagate_attributes
 from mistralai.client import Mistral
 
-from hack import catalogue, store, tools
+from hack import catalogue, store, tools, tracing
 from hack.forecast import QUANTILES, last_reading
 
 # Pinned. mistral-large-latest is an alias and will move to the next model.
@@ -109,8 +114,29 @@ def tool_definitions() -> list[dict]:
     ]
 
 
-def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None = None) -> dict:
-    """One agent run. Returns the id of the pending proposal (or an error), with what each step took."""
+def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None = None,
+              tags: tuple[str, ...] = ()) -> dict:
+    """One agent run, as one Langfuse trace. Returns what loop() returns, plus the trace id."""
+    with propagate_attributes(trace_name="agent-run", tags=list(tags)), \
+         get_client().start_as_current_observation(
+             name="agent-run", as_type="agent",
+             input={"series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "effort": effort or "default"}) as root:
+        result = loop(client, series, asof, effort)
+        result["trace_id"] = tracing.current_trace_id()
+        root.update(
+            output={"proposal_id": result["proposal_id"], "error": result["error"],
+                    "action_id": (result["proposal"] or {}).get("action_id")},
+            level="ERROR" if result["error"] else "DEFAULT", status_message=result["error"])
+    return result
+
+
+def plain(message) -> dict:
+    """A chat message as a dict, for the trace. The SDK returns its own objects."""
+    return message if isinstance(message, dict) else message.model_dump(exclude_none=True)
+
+
+def loop(client: Mistral, series: str, asof: datetime, effort: str | None) -> dict:
+    """The conversation. Returns the id of the pending proposal (or an error), with what each step took."""
     actions = "\n".join(f"- {action_id}: {description}" for action_id, description in catalogue.actions().items())
     latest = last_reading(series, asof)
     messages = [
@@ -127,20 +153,26 @@ def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None =
 
     for _ in range(MAX_TURNS):
         call_started = time.monotonic()
-        try:
-            response = client.chat.complete(
-                model=MODEL,
-                messages=messages,
-                tools=tool_definitions(),
-                tool_choice="any",  # every turn must be a tool call
-                parallel_tool_calls=False,
-                timeout_ms=CALL_TIMEOUT_MS,
-                **({"reasoning_effort": effort} if effort else {}),
-            )
-        except Exception as error:  # timeout, network, API refusal: the run fails, loudly
-            result["error"] = f"{type(error).__name__}: {str(error)[:300]}"
-            break
-        message = response.choices[0].message
+        with get_client().start_as_current_observation(
+                name="mistral-chat", as_type="generation", model=MODEL, input=[plain(m) for m in messages],
+                model_parameters={"reasoning_effort": effort or "default", "tool_choice": "any"}) as generation:
+            try:
+                response = client.chat.complete(
+                    model=MODEL,
+                    messages=messages,
+                    tools=tool_definitions(),
+                    tool_choice="any",  # every turn must be a tool call
+                    parallel_tool_calls=False,
+                    timeout_ms=CALL_TIMEOUT_MS,
+                    **({"reasoning_effort": effort} if effort else {}),
+                )
+            except Exception as error:  # timeout, network, API refusal: the run fails, loudly
+                result["error"] = f"{type(error).__name__}: {str(error)[:300]}"
+                generation.update(level="ERROR", status_message=result["error"])
+                break
+            message = response.choices[0].message
+            generation.update(output=plain(message), usage_details={
+                "input": response.usage.prompt_tokens, "output": response.usage.completion_tokens})
         tool_call = (message.tool_calls or [None])[0]
         result["calls"].append({
             "seconds": round(time.monotonic() - call_started, 2),
@@ -185,6 +217,7 @@ def main() -> int:
     parser.add_argument("--asof", default="2026-10-08 03:00:00", help="UTC; each further run goes back one day")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--effort", choices=EFFORTS, help="reasoning effort; omitted means the model's default")
+    parser.add_argument("--tag", action="append", default=[], help="a tag for the Langfuse trace; may be repeated")
     args = parser.parse_args()
 
     if not os.environ.get("MISTRAL_API_KEY"):
@@ -196,9 +229,11 @@ def main() -> int:
 
     results = []
     for run in range(args.runs):
-        result = run_agent(client, args.series, asof - timedelta(days=run), args.effort)
+        result = run_agent(client, args.series, asof - timedelta(days=run), args.effort, tuple(args.tag))
         results.append(result)
         print(json.dumps(result, indent=2))
+        print(f"trace: {tracing.trace_url(result['trace_id'])}")
+    tracing.flush()  # a short script must send its traces before it exits
 
     good = [r for r in results if r["proposal_id"]]
     call_times = [call["seconds"] for r in results for call in r["calls"]]

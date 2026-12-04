@@ -1,11 +1,13 @@
 """Tests run against the real ClickHouse on port 8125, in a scratch database.
 
 HACK_DB is set before any `hack` module is imported, so nothing here can touch
-the `hack` database that holds real proposals.
+the `hack` database that holds real proposals. Tracing is switched off the
+same way, so the tests send nothing to Langfuse.
 """
 import os
 
 os.environ["HACK_DB"] = "hack_test"
+os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
 
 import pytest  # noqa: E402
 

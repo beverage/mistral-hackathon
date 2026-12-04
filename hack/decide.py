@@ -5,15 +5,16 @@
     uv run python -m hack.decide p-1a2b3c4d approve     # record the approval, then run it as a dry run
     uv run python -m hack.decide p-1a2b3c4d reject --note "too uncertain"
 
-Records who decided (--by, default your login name) and when. Deciding needs a
-terminal: the command refuses when its input is not one, so a script or a
-model's tool call cannot decide in passing.
+Records who decided (--by, default your login name) and when, and attaches the
+decision to the proposal's Langfuse trace. Deciding needs a terminal: the
+command refuses when its input is not one, so a script or a model's tool call
+cannot decide in passing.
 """
 import argparse
 import getpass
 import sys
 
-from hack import store
+from hack import store, tracing
 
 
 def show(proposal: dict) -> None:
@@ -68,7 +69,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if decision == "approved":
         store.execute(args.proposal_id)
-    show(store.get_proposal(args.proposal_id))
+    proposal = store.get_proposal(args.proposal_id)
+    show(proposal)
+    tracing.record_decision(proposal)  # after the fact: the decision stands whether or not the trace takes it
+    if proposal["trace_id"]:
+        print(f"  trace   {tracing.trace_url(proposal['trace_id'])}")
     return 0
 
 

@@ -65,6 +65,19 @@ The last commit before Saturday 10:30 gets the tag `pre-event`.
   and one from a Mistral run. Nobody has decided either.
 - Generic except for what `config/actions.toml` already held. No decision logic was added.
 
+**M4. Langfuse tracing** (01:00)
+
+- `hack/tracing.py`: a decorator that records each tool call, and the two things attached to a trace afterwards:
+  the person's decision and later scores. `hack/score.py`: the command for the later score.
+- `hack/agent.py`: one trace per run, a generation per Mistral call. `hack/tools.py`: an observation per tool call
+  and a span for the Timestral forecast. `hack/decide.py`: records the decision on the proposal's trace.
+- `hack/__init__.py` reads `.env`. `scripts/make_env.sh` (called by `up.sh`) writes `.env` with the local
+  Langfuse project keys, copied from the stack's generated `.env`.
+- Dependency added: `langfuse` 5.3. 4 calls to Mistral Large 4.
+- Left in the local Langfuse from testing: two agent-run traces and a handful of throwaway ones, all tagged
+  `m4-check` or named after a single tool. Two more test proposals are pending (four in all).
+- Generic plumbing. No decision logic was added.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:
@@ -83,6 +96,12 @@ If the hosts rule out prior work, this is what to redo by hand, in order:
 
 7. Gate: four append-only tables; execution is an `INSERT ... SELECT` that reads the decisions table and counts
    rows (one approval, no rejection, no earlier run); approval is a command that needs a terminal.
+
+8. Tracing: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (from the stack's `.env`) and
+   `LANGFUSE_BASE_URL=http://localhost:3000` in the environment; `propagate_attributes(trace_name=...)` around
+   `start_as_current_observation(as_type="agent")` for the run, `as_type="generation"` with `usage_details` per
+   Mistral call, `as_type="tool"` per tool call, a plain span around the forecast query; `flush()` before exit;
+   the decision as `create_score(trace_id=..., data_type="CATEGORICAL")`.
 
 The pulled readings in `data/raw/` are data, not code. The API drops them after 31 days. The history download
 covers the same days, but differs by a centimetre or two at some gauges, so keep a copy of `data/raw/` outside

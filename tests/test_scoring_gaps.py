@@ -7,16 +7,18 @@ import pytest
 
 from hack import agent, clickhouse, store, tools
 
-SHOWN = {
-    "last_reading": {"ts": "2026-10-08 03:00:00", "value": -2.0},
-    "forecast": [{"ts": "2026-10-08 09:00:00", "median": -1.2, "q10": -3.4, "q90": 1.0, "q01": -6.0, "q99": 3.0}],
-}
-FIGURES = [{"ts": "2026-10-08 09:00:00", "quantile": "median", "value": -1.2}]
 ACTION = "midday_to_evening"  # from the battery's list in config/battery.toml
+SHOWN = {  # what tools.get_forecast stores for a delivery day, cut down to two actions and one quarter-hour
+    "day": "2026-10-15", "series": "TEST_PRICE",
+    "actions": [{"id": "hold", "description": "Do nothing.", "median": 0.0, "low": 0.0, "high": 0.0},
+                {"id": ACTION, "description": "Charge at midday.", "median": 1220.96, "low": -29.62, "high": 2670.2}],
+    "steps": [{"ts": "2026-10-14 22:00:00", "median": 80.0, "q10": 65.0, "q90": 95.0}],
+}
+FIGURES = [{"action_id": ACTION, "case": "median", "value": 1220.96}]
 
 
 def new_proposal() -> str:
-    forecast_id = store.save_forecast("TEST_W", "2026-10-08 03:00:00", 24, SHOWN, model="timestral-209m")
+    forecast_id = store.save_forecast("TEST_PRICE", "2026-10-14 21:45:00", 96, SHOWN, model="timestral-209m")
     return tools.propose_action(forecast_id, ACTION, "a test", FIGURES, proposed_by="test")["proposal_id"]
 
 
@@ -28,7 +30,7 @@ def fake_client(content: str):
 
 
 def test_a_stored_forecast_names_the_model_that_made_it():
-    forecast_id = store.save_forecast("TEST_W", "2026-10-08 03:00:00", 24, SHOWN, model="timestral-209m")
+    forecast_id = store.save_forecast("TEST_PRICE", "2026-10-14 21:45:00", 96, SHOWN, model="timestral-209m")
     assert store.get_forecast(forecast_id)["model"] == "timestral-209m"
 
 

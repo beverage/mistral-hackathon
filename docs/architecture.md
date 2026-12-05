@@ -113,15 +113,18 @@ What is not an agent:
 3. **The model calls `propose_action`** with an action id, a reason and the figures it relied on. The proposal is
    stored, as pending, only if the action is in `config/battery.toml` and every figure is one it was shown.
    Otherwise it is told why and may try again.
-4. **The critic reviews it** (`hack.agent` only, unless `--no-critic`): a second Mistral call, with no tools,
-   reads the proposal and the forecast it rests on and answers `agree` or `concern` with a note. The verdict is a
-   row in `reviews`, the score `critic_verdict` on the trace, and a line in `hack.decide`'s view. It decides
-   nothing. The backtest runs the proposer alone, as `PREREG.md` measured it.
+4. **The risk checker reviews it** (`hack.agent` only, unless `--no-critic`). A rule makes the verdict:
+   `concern` when the proposed action loses money in the low case, else `agree`. A second Mistral call, with no
+   tools, only writes the note a person reads beside it; if that call fails, the rule's own sentence is the
+   note. The verdict is a row in `reviews` with the reviewer `risk_checker`, the score `critic_verdict` on the
+   trace, and a line in `hack.decide`'s view. It decides nothing and blocks nothing. A backtest runs the
+   proposer alone and takes the flag from the rule, `agent.risk_verdict`, with no call.
 5. **A person decides** with `uv run python -m hack.decide`: list, show, then approve or reject. The decision is
    a row in `decisions`.
 6. **An approved proposal runs as a dry run**: one row in `action_log` with a readable message.
-7. **Langfuse has the trace** of the run: the roles `proposer` and `critic` under the root `agent-run`, each
-   generation with its tokens and its cost from `config/prices.toml`, and the decision as the score
+7. **Langfuse has the trace** of the run: the roles `proposer` and `risk-checker` under the root `agent-run`,
+   each generation with its tokens and its cost from `config/prices.toml`, what the proposed action is forecast
+   to earn as the scores `forecast_eur` (median case) and `low_case_eur`, and the decision as the score
    `human_decision`. Stored forecasts name the model that made them (`forecasts.model`).
 
 A model reaches the tools in one of two ways, and both end in the same three functions in `hack/tools.py`:
@@ -131,7 +134,7 @@ A model reaches the tools in one of two ways, and both end in the same three fun
 | Started by | `uv run python -m hack.agent` | a message in the chat at `http://localhost:3080` |
 | Talks to Mistral | from our code, up to six model calls a run | from the LibreChat container |
 | Reaches the tools | by calling them directly | over MCP, through `hack.server` |
-| Is given | the task text and the cost table | the tools and two sentences of instruction: no task text, no cost table |
+| Is given | the task text | the tools and two sentences of instruction: no task text |
 | Traced as | one trace per run | one trace per tool call, and LibreChat's own trace of the turn |
 
 ## What a model cannot do
@@ -148,12 +151,13 @@ A model reaches the tools in one of two ways, and both end in the same three fun
 
 | To change | Edit |
 | --- | --- |
-| The task the model is given, and the actions it may propose | `config/actions.toml` |
-| What each action costs at a given level | `config/costs.toml`; `PREREG.md` limits what it may be tuned on |
+| The task the planner is given | `task` in `config/actions.toml` |
+| The actions it may propose | the `[[action]]` entries of `config/battery.toml` |
+| What each action costs at a given level (the Rhine backtest only; no prompt has it) | `config/costs.toml`; `PREREG.md` limits what it may be tuned on |
 | The forecast query | `sql/forecast.sql`, called from `hack/forecast.py` |
 | The forecast of every series at once, stored in `series_forecasts` | `sql/forecast_all.sql`, run by `uv run python -m hack.forecast_all` |
 | What a Mistral call costs, for the cost per run | `config/prices.toml` |
-| The critic's instructions | `CRITIC_PROMPT` in `hack/agent.py` |
+| The risk checker's rule, and the instructions for its note | `risk_verdict` and `RISK_CHECKER_PROMPT` in `hack/agent.py` |
 | What a model can call | `hack/tools.py`; the agent and the MCP server both wrap it |
 | The tables and the gate | `sql/proposals.sql` and `hack/store.py` |
 | What is traced | `hack/agent.py`, `hack/tools.py`, `hack/tracing.py` |

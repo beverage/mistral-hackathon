@@ -11,16 +11,19 @@ propose_action stores one action id from config/battery.toml, a reason and the
 figures it relied on, as a pending proposal. A person then decides:
 `python -m hack.decide`.
 
-Each run is one Langfuse trace with two roles under it. The proposer has the
-tools: a generation per Mistral call, an observation per tool call, and inside
-get_forecast a span for the Timestral forecast. The critic, unless --no-critic,
-is a second Mistral call that reads the stored proposal and the forecast it
-rests on and says whether it agrees: its verdict goes to the reviews table, as
-the score critic_verdict on the trace, and beside the proposal in hack.decide.
-It decides nothing. Every generation carries its cost (config/prices.toml), so
-the trace has the cost of the run. The proposal row keeps the trace id.
+Each run is one Langfuse trace with two roles under it. The proposer is the
+planner and has the tools: a generation per Mistral call, an observation per
+tool call, and inside get_forecast a span for the Timestral forecast. The risk
+checker, unless --no-critic, flags a proposal whose action loses money in the
+low case. A rule makes that verdict (risk_verdict); a second Mistral call only
+writes the note a person reads beside it. The verdict goes to the reviews
+table, as the score critic_verdict on the trace, and beside the proposal in
+hack.decide. It decides nothing and blocks nothing. The trace also carries what
+the proposed action is forecast to earn, as the scores forecast_eur (the median
+case) and low_case_eur. Every generation carries its cost (config/prices.toml),
+so the trace has the cost of the run. The proposal row keeps the trace id.
 
-A backtest runs the proposer alone.
+A backtest runs the proposer alone: the flag is risk_verdict, with no call.
 
 Needs MISTRAL_API_KEY in the environment or in .env.
 """
@@ -37,7 +40,7 @@ from pathlib import Path
 from langfuse import get_client, propagate_attributes
 from mistralai.client import Mistral
 
-from hack import catalogue, costs, store, tools, tracing
+from hack import catalogue, store, tools, tracing
 
 # Pinned. mistral-large-latest is an alias and will move to the next model.
 MODEL = "mistral-large-4"
@@ -66,12 +69,9 @@ Quote figures exactly as get_forecast returned them. Never invent a figure.
 
 
 def system_prompt() -> str:
-    """The task, what the actions cost (once config/costs.toml exists) and the catalogue."""
-    task, model = catalogue.task(), costs.load()
-    if model:
-        task += "\n\n" + costs.describe(model)
+    """The task (config/actions.toml) and the battery's list of actions (config/battery.toml)."""
     actions = "\n".join(f"- {action_id}: {description}" for action_id, description in catalogue.actions().items())
-    return SYSTEM_PROMPT.format(task=task, actions=actions)
+    return SYSTEM_PROMPT.format(task=catalogue.task(), actions=actions)
 
 
 def tool_definitions() -> list[dict]:
@@ -125,7 +125,8 @@ def tool_definitions() -> list[dict]:
 def run_agent(client: Mistral, series: str, day: date, effort: str | None = None,
               tags: tuple[str, ...] = (), critic: bool = False) -> dict:
     """One agent run for the delivery day `day`, as one Langfuse trace. Returns what loop() returns, plus the
-    trace id, the critic's review (None without one) and what the run's model calls cost in dollars."""
+    trace id, the risk checker's review (None without `critic`), the euros scored on the trace (None without a
+    proposal) and what the run's model calls cost in dollars."""
     with propagate_attributes(trace_name="agent-run", tags=list(tags)), \
          get_client().start_as_current_observation(
              name="agent-run", as_type="agent",
@@ -134,14 +135,15 @@ def run_agent(client: Mistral, series: str, day: date, effort: str | None = None
             result = loop(client, series, day, effort)
             proposer.update(output={"proposal_id": result["proposal_id"], "error": result["error"]})
         result["trace_id"] = tracing.current_trace_id()
+        result["scores"] = score_euros(result["proposal_id"]) if result["proposal_id"] else None
         result["review"] = review(client, result["proposal_id"]) if critic and result["proposal_id"] else None
         calls = result["calls"] + ([result["review"]["call"]] if result["review"] else [])
         result["cost_usd"] = round(sum(call_cost(MODEL, c["prompt_tokens"], c["completion_tokens"]).get("total", 0)
                                        for c in calls), 6) if MODEL in PRICES else None
         root.update(
             output={"proposal_id": result["proposal_id"], "error": result["error"],
-                    "action_id": (result["proposal"] or {}).get("action_id"),
-                    "critic": (result["review"] or {}).get("verdict"), "cost_usd": result["cost_usd"]},
+                    "action_id": (result["proposal"] or {}).get("action_id"), **(result["scores"] or {}),
+                    "risk_checker": (result["review"] or {}).get("verdict"), "cost_usd": result["cost_usd"]},
             level="ERROR" if result["error"] else "DEFAULT", status_message=result["error"])
     return result
 
@@ -156,73 +158,128 @@ def call_cost(model: str, prompt_tokens: int, completion_tokens: int) -> dict:
     return {**cost, "total": cost["input"] + cost["output"]}
 
 
-CRITIC_PROMPT = """\
-You are the critic. Another model has proposed one action for a person to approve or reject. You do not decide and \
-you do not propose: you check the proposal before the person sees it.
+RISK_CHECKER_PROMPT = """\
+You are the risk checker. Another model has proposed one action for a battery on one delivery day, and a person \
+will approve or reject it. You do not decide and you do not propose.
 
-Task the proposer was given:
-{task}
+The verdict is already made, by a rule you cannot change: `concern` when the proposed action loses money in the \
+low case, otherwise `agree`. The low case is charging at the high end of the price forecast's band and selling at \
+the low end.
 
-Actions it could choose from:
-{actions}
+Write the note the person reads beside the verdict: one or two plain sentences they can act on. Say what the \
+proposed action is forecast to earn in the median case and what it earns or loses in the low case. On a concern, \
+also name the action of the list with the highest low case, with its low and its median figure. Copy figures as \
+they are given, in euros. Do not calculate new ones.
 
-Check that the chosen action follows from the forecast and the costs, that the reason is consistent with the cited \
-figures, and that the uncertainty (q10 to q90, q01 to q99) was weighed, not only the median.
-
-Answer with a JSON object and nothing else: {{"verdict": "agree" or "concern", "note": "one or two sentences"}}.
+Answer with a JSON object and nothing else: {"note": "one or two sentences"}.
 """
 
 
-def parse_verdict(text: str) -> dict:
-    """The critic's answer as {"verdict", "note"}. Anything unreadable is a concern, so the person looks twice."""
+def shown_cases(proposal: dict) -> tuple[dict | None, dict]:
+    """The proposed action's euros in the three cases, as the planner was shown them, and all it was shown.
+    None for a proposal whose stored forecast does not show its action: one from before the battery."""
+    forecast = store.get_forecast(proposal["forecast_id"])
+    shown = forecast["shown"] if forecast else {}
+    cases = next((action for action in shown.get("actions", []) if action["id"] == proposal["action_id"]), None)
+    return ({case: cases[case] for case in tools.CASES} if cases else None), shown
+
+
+def risk_verdict(cases: dict) -> str:
+    """The risk checker's rule: a concern when the action loses money in the low case. `hold` earns 0 in every
+    case and is never flagged."""
+    return "concern" if cases["low"] < 0 else "agree"
+
+
+def rule_note(cases: dict) -> str:
+    """The rule's own sentence: the note when the model's cannot be had."""
+    if cases["low"] < 0:
+        return (f"Loses money in the low case: {cases['low']:,.2f} EUR, against {cases['median']:,.2f} EUR "
+                "in the median case.")
+    return f"Earns {cases['low']:,.2f} EUR in the low case and {cases['median']:,.2f} EUR in the median case."
+
+
+def score_euros(proposal_id: str) -> dict | None:
+    """What the proposed action is forecast to earn, as two scores on the proposal's trace: forecast_eur (the
+    median case) and low_case_eur. Returns them, or None when the stored forecast does not show the action."""
+    proposal = store.get_proposal(proposal_id)
+    cases, _ = shown_cases(proposal)
+    if cases is None:
+        return None
+    scores = {"forecast_eur": cases["median"], "low_case_eur": cases["low"]}
+    if proposal["trace_id"]:
+        for name, value in scores.items():
+            get_client().create_score(trace_id=proposal["trace_id"], name=name, value=value, data_type="NUMERIC",
+                                      comment=f"{proposal['action_id']}, euros", score_id=f"{name}-{proposal_id}")
+    return scores
+
+
+def answer_text(content) -> str:
+    """The text of a model's answer. Large 4 answers with a list of chunks, its reasoning first: the reasoning
+    is left out. "" when there is no text."""
+    if isinstance(content, str):
+        return content
+    return "".join(chunk.text for chunk in content or [] if isinstance(getattr(chunk, "text", None), str))
+
+
+def parse_note(text) -> str:
+    """The note from the risk checker's answer, or "" when it cannot be read."""
     try:
         answer = json.loads(text)
     except (TypeError, ValueError):
-        return {"verdict": "concern", "note": f"the critic's answer could not be read: {str(text)[:200]}"}
-    if not isinstance(answer, dict) or answer.get("verdict") not in ("agree", "concern"):
-        return {"verdict": "concern", "note": f"the critic's answer had no verdict: {str(text)[:200]}"}
-    return {"verdict": answer["verdict"], "note": str(answer.get("note") or "").strip()}
+        return ""
+    note = answer.get("note") if isinstance(answer, dict) else None
+    return note.strip() if isinstance(note, str) else ""
 
 
 def review(client: Mistral, proposal_id: str) -> dict:
-    """The critic: one Mistral call, no tools. Stores its verdict and scores the trace with it.
+    """The risk checker. The rule decides the verdict; one Mistral call, with no tools, writes the note. Stores
+    both, with the reviewer `risk_checker`, and scores the trace with the verdict.
 
-    A failed call is recorded as a concern: the proposal stays pending either way."""
+    A failed or unreadable call leaves the verdict as the rule made it, with the rule's own sentence as the
+    note. The proposal stays pending either way: a flag blocks nothing."""
     proposal = store.get_proposal(proposal_id)
-    shown = store.get_forecast(proposal["forecast_id"])["shown"]
-    task, model = catalogue.task(), costs.load()
-    if model:
-        task += "\n\n" + costs.describe(model)
-    actions = "\n".join(f"- {a}: {d}" for a, d in catalogue.actions().items())
-    messages = [
-        {"role": "system", "content": CRITIC_PROMPT.format(task=task, actions=actions)},
-        {"role": "user", "content": json.dumps({
-            "forecast_shown": {key: value for key, value in shown.items() if key != "steps"},
-            "proposal": {k: proposal[k] for k in ("series", "asof", "action_id", "reason", "figures")}},
-            default=str)},
-    ]
+    cases, shown = shown_cases(proposal)
     call = {"seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "tool": None}
-    started = time.monotonic()
-    with get_client().start_as_current_observation(name="critic", as_type="agent", input={"proposal_id": proposal_id}) \
-            as critic, get_client().start_as_current_observation(
+    if cases is None:  # nothing to apply the rule to, so the person looks twice
+        verdict = {"verdict": "concern", "note": "The forecast this proposal rests on does not show what its "
+                                                 "action earns, so the low case could not be checked."}
+    else:
+        verdict = {"verdict": risk_verdict(cases), "note": rule_note(cases)}
+        messages = [
+            {"role": "system", "content": RISK_CHECKER_PROMPT},
+            {"role": "user", "content": json.dumps({
+                "day": shown.get("day"), "verdict": verdict["verdict"],
+                "proposed": {"action_id": proposal["action_id"], **cases},
+                "reason": proposal["reason"],
+                "actions": [{"action_id": action["id"], "description": action["description"],
+                             **{case: action[case] for case in tools.CASES}} for action in shown["actions"]]})},
+        ]
+        started = time.monotonic()
+        with get_client().start_as_current_observation(
+                name="risk-checker", as_type="agent", input={"proposal_id": proposal_id, **verdict}) as checker, \
+             get_client().start_as_current_observation(
                 name="mistral-chat", as_type="generation", model=MODEL, input=messages,
                 model_parameters={"reasoning_effort": "low", "response_format": "json_object"}) as generation:
-        try:
-            response = client.chat.complete(model=MODEL, messages=messages, response_format={"type": "json_object"},
-                                            reasoning_effort="low", timeout_ms=CALL_TIMEOUT_MS)
-            text = response.choices[0].message.content
-            call.update(prompt_tokens=response.usage.prompt_tokens, completion_tokens=response.usage.completion_tokens)
-            verdict = parse_verdict(text)
-            generation.update(output=text, usage_details={"input": call["prompt_tokens"],
-                                                          "output": call["completion_tokens"]},
-                              **({"cost_details": call_cost(MODEL, call["prompt_tokens"], call["completion_tokens"])}
-                                 if MODEL in PRICES else {}))
-        except Exception as error:  # the critic failing must not lose the proposal
-            verdict = {"verdict": "concern", "note": f"the critic's call failed: {type(error).__name__}"}
-            generation.update(level="ERROR", status_message=verdict["note"])
-        critic.update(output=verdict)
-    call["seconds"] = round(time.monotonic() - started, 2)
-    store.review(proposal_id, f"critic/{MODEL}", verdict["verdict"], verdict["note"])
+            try:
+                response = client.chat.complete(model=MODEL, messages=messages, reasoning_effort="low",
+                                                response_format={"type": "json_object"}, timeout_ms=CALL_TIMEOUT_MS)
+                text = response.choices[0].message.content
+                call.update(prompt_tokens=response.usage.prompt_tokens,
+                            completion_tokens=response.usage.completion_tokens)
+                generation.update(output=text, usage_details={"input": call["prompt_tokens"],
+                                                              "output": call["completion_tokens"]},
+                                  **({"cost_details": call_cost(MODEL, call["prompt_tokens"],
+                                                                call["completion_tokens"])}
+                                     if MODEL in PRICES else {}))
+                if parse_note(answer_text(text)):
+                    verdict["note"] = parse_note(answer_text(text))
+                else:
+                    generation.update(level="WARNING", status_message="no note could be read: the rule's is kept")
+            except Exception as error:  # the note failing must lose neither the verdict nor the proposal
+                generation.update(level="ERROR", status_message=f"the note's call failed: {type(error).__name__}")
+            checker.update(output=verdict)
+        call["seconds"] = round(time.monotonic() - started, 2)
+    store.review(proposal_id, "risk_checker", verdict["verdict"], verdict["note"])
     if proposal["trace_id"]:
         get_client().create_score(trace_id=proposal["trace_id"], name="critic_verdict", value=verdict["verdict"],
                                   data_type="CATEGORICAL", comment=verdict["note"] or None,
@@ -319,7 +376,8 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--effort", choices=EFFORTS, help="reasoning effort; omitted means the model's default")
     parser.add_argument("--tag", action="append", default=[], help="a tag for the Langfuse trace; may be repeated")
-    parser.add_argument("--no-critic", action="store_true", help="skip the critic's review: one Mistral call fewer")
+    parser.add_argument("--no-critic", action="store_true",
+                        help="skip the risk checker's review: one Mistral call fewer")
     args = parser.parse_args()
 
     if not os.environ.get("MISTRAL_API_KEY"):

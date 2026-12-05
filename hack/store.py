@@ -85,7 +85,8 @@ def get_proposal(proposal_id: str) -> dict:
 
 
 def review(proposal_id: str, reviewer: str, verdict: str, note: str) -> None:
-    """Record the critic's verdict on a proposal. It changes nothing about the gate: only a person decides."""
+    """Record a reviewer's verdict on a proposal: the risk checker's. It changes nothing about the gate: only a
+    person decides."""
     if verdict not in ("agree", "concern"):
         raise ValueError("verdict must be 'agree' or 'concern'")
     get_proposal(proposal_id)  # raises if there is no such proposal

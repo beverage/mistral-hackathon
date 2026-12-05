@@ -20,3 +20,9 @@ Copied as they are from upstream, so they can be updated by copying again. Where
 | `grilling` | Stress-testing a plan or an idea by questions | local |
 | `domain-modeling` | The glossary and the decision records | local |
 | `grill-with-docs` | Both of the above in one go (`/grill-with-docs` only) | local |
+| `anatomy` | Isometric, interactive SVG figures that explain an idea as a physical object; A4 PDFs | [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy) at 1482e84, MIT. The built example pages and PDFs are left out: `node examples/<name>/build.mjs` makes them again |
+
+Google's [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) (Apache-2.0) is a plugin,
+not a skill folder: `.claude/settings.json` declares its marketplace and enables it, so Claude Code offers to
+install it when you trust this folder. Then `/egm:egm-brainstorm`, `/egm:egm-draft` and
+`/egm:egm-review docs/spec/<page>.md` write and review the design pages with fresh subagents.

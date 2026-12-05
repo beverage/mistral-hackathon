@@ -22,3 +22,9 @@ data/history/
 
 # forecasts kept on disk (hack/cache.py); rebuilt by running the backtest again
 data/cache/forecast/
+
+# teamroom's git hooks: `teamroom join` writes them with that machine's own paths. Ours, pre-commit, is tracked
+.githooks/post-checkout
+.githooks/post-commit
+.githooks/post-merge
+.githooks/post-rewrite

@@ -97,6 +97,10 @@ def test_a_secret_is_denied_in_any_tool_call_and_off_limits_paths_in_edit_tools(
     assert "agents don't write .env" in guard.decide(write(".env"), branch="b")
     assert "PREREG.md" in guard.decide(write("PREREG.md"), branch="b")
     assert "vendor/" in guard.decide(write("vendor/agentic-data-stack/docker-compose.yml"), branch="b")
+    # A note to the team's room (teamroom) leaves the machine. It is no edit, so only its text is judged.
+    note = {"tool_name": "mcp__teamroom__teamroom_post_note", "tool_input": {"text": "the key is " + ANTHROPIC}}
+    assert "an Anthropic key" in guard.decide(note, branch="main")
+    assert guard.decide({**note, "tool_input": {"text": "moving auth", "files": ["a.py"]}}, branch="main") == ""
 
 
 def test_committed_files_are_scanned_for_secret_files_vendor_and_keys():
@@ -155,6 +159,10 @@ def test_the_hooks_and_the_pre_commit_hook_call_the_guard():
             (command,) = [hook["command"] for entry in hooks[event] for hook in entry["hooks"]]
             assert "scripts/guard.py" in command and command.endswith(mode)
     assert {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"} <= set(claude["PreToolUse"][0]["matcher"].split("|"))
+    assert re.fullmatch(claude["PreToolUse"][0]["matcher"], "mcp__teamroom__teamroom_post_note")
+    # teamroom writes its own git hooks beside ours, with one machine's paths in them: they stay out of git.
+    ignored = (ROOT / ".gitignore").read_text().split()
+    assert all(f".githooks/post-{name}" in ignored for name in ("checkout", "commit", "merge", "rewrite"))
     pre_commit = ROOT / ".githooks" / "pre-commit"
     assert "scripts/guard.py" in pre_commit.read_text() and os.access(pre_commit, os.X_OK)
     assert "core.hooksPath .githooks" in (ROOT / "scripts" / "bootstrap.sh").read_text()

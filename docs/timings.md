@@ -881,3 +881,25 @@ Alex ran `./scripts/up.sh` in a terminal. Both stacks had stayed up overnight, s
   start: it answers HTTP 401, a login we do not have. It is not ours and nothing here uses it.
 - 08:49: VassoD invited to the repo with write access, on Alex's word. Pending until she accepts.
 - Not done: a chat message since the restarts; it needs Alex's login.
+
+## Teamroom (Saturday 5 December 2026, 09:55 to 10:01)
+
+VassoD's tool (`npm install --global teamroom`, version 0.5.0): each agent session sees which files other
+sessions are changing. She pushed its setup to `main` at 09:53 (`07d9349`: `.mcp.json` and a section of
+`AGENTS.md`), and Alex joined the room from the primary checkout at 09:55. What follows was read from the
+installed code and from what the join left in the repo. Teamroom itself was not run by an agent.
+
+- **It leaves our process alone.** Its Claude hooks go into the git-ignored `.claude/settings.local.json`, not
+  into `.claude/settings.json`. It kept `core.hooksPath` and did not touch `pre-commit`. Its hooks fail open,
+  with a 5 s network timeout. Its tools post notes and check files, and none touches a proposal. The room's
+  token is in `.git/teamroom.json`, readable by its owner only.
+- **Joining left an untracked `.mcp.json`** in the primary checkout, identical to the committed one. It blocks
+  a pull until it is removed.
+- **Its four git hooks land in `.githooks/`**, our tracked hooks folder, as untracked files that carry one
+  machine's paths. They are git-ignored now. They exist in the primary checkout only: the hooks path is
+  relative, so a worktree looks in its own `.githooks/`, and teamroom's git hooks do not fire there.
+- **What leaves the laptop:** file paths, branch names, commit ids, notes and member names, to
+  `teamroom.fly.dev`. Never file contents. A note is free text, so the guard now reads teamroom's MCP calls
+  too, and refuses a note with a key in it.
+- Not tried: teamroom from inside a worktree, where by its code it installs its Claude hooks on first use; an
+  overlapping edit being paused; the Codex side.

@@ -187,6 +187,12 @@ Before 10:30, so the same limit holds: plumbing, harness, tests.
   a model cannot do, and where to change what. The diagram was read on GitHub and drawn a second time, with
   fewer crossing lines.
 
+**Teamroom** (09:55 to 10:01). VassoD's tool for seeing who is in which file. She pushed its setup at 09:53.
+
+- Read what it installs: it leaves the guard, `pre-commit` and the gate alone. In `docs/timings.md`.
+- `.gitignore` now names its four git hooks, which carry one machine's paths. `.codex/config.toml` is committed.
+- The guard also reads what an agent posts to teamroom (`.claude/settings.json`), with tests. Decision filed.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:

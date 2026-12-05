@@ -398,11 +398,12 @@ the last hackathon, where it worked. `AGENTS.md` is the page agents read; `docs/
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Guard | `scripts/guard.py` | Finds keys by their shape, and secrets this machine holds by their value: the Mistral key in the shell, the values in `.env` and in the stack's `.env`. For an agent's edit tools it also refuses `.env` files, `vendor/` and `PREREG.md`, any edit on `main`, and a second agent session in one checkout within 10 minutes |
-| Agent hooks | `.claude/settings.json`, `.codex/hooks.json` | Run the guard before each edit and each shell command of an agent |
+| Agent hooks | `.claude/settings.json`, `.codex/hooks.json` | Run the guard before each edit and each shell command of an agent, and before each call to teamroom |
 | Pre-commit | `.githooks/pre-commit` | Runs the guard on the staged files. `scripts/bootstrap.sh` switches it on, so `up.sh` does |
 | CI | `.github/workflows/ci.yml` | The `check` job, on every pull request and every push to `main` |
 | Rule for `main` | `.github/rulesets/main.json` | Pull requests only, `check` required, no approval. **Not turned on** |
 | Decisions | `docs/decisions/` | One short file per decision that binds someone else |
+| Teamroom | `.mcp.json`, `.codex/config.toml`, the last section of `AGENTS.md` | Shows an agent session which files other sessions are changing, on this laptop and on teammates'. VassoD's tool: `npm install --global teamroom`, then `teamroom join` once with the team's link |
 
 - **`main` is not protected on GitHub.** GitHub refuses the rule, and auto-merge, on a private repo on the free
   plan ("Upgrade to GitHub Pro or make this repository public"). Until one of the two changes, the hooks keep
@@ -416,7 +417,8 @@ the last hackathon, where it worked. `AGENTS.md` is the page agents read; `docs/
   refusing a staged key; the tests against a plain ClickHouse, 26.3 and 26.8; two test runs at once; the stack
   scripts refusing from a worktree. Figures are in `docs/timings.md`.
 - **CI's first run** was the push of this work, at 16:48: green in 50 s, 41 tests passed and 1 skipped.
-- **Not tried:** a pull request; the Codex hooks (Codex is not installed here); the rule for `main`.
+- **Not tried:** a pull request; the Codex hooks (Codex is not installed here); the rule for `main`;
+  teamroom from inside a worktree.
 
 ## Upstream repos
 

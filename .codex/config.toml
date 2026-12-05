@@ -1,0 +1,3 @@
+[mcp_servers.teamroom]
+command = "teamroom"
+args = ["mcp"]

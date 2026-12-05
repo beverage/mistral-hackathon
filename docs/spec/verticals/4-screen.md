@@ -21,12 +21,12 @@ screen.
 ## You give
 
 The second surface of the demo. LibreChat is where a question is asked; this page is where the decision is made.
-And seam 6 in `README.md`: the look, in `brand/`, which the chat and the deck take from you.
+The look is not yours to choose: seam 6 in `README.md`, the folder `brand/`, comes from Vasiliki.
 
 ## Files
 
 Yours: `hack/console.py` (new), `hack/console.html` (new, or a folder `hack/console/` if it grows),
-`tests/test_console.py` (new), `brand/` (new). Not yours: `hack/store.py`, `hack/decide.py`, `hack/server.py`,
+`tests/test_console.py` (new). Not yours: `brand/`, `hack/store.py`, `hack/decide.py`, `hack/server.py`,
 `hack/tools.py`.
 If the page needs something the store does not return, ask vertical 3 for it in the room: no SQL in the console.
 
@@ -48,11 +48,11 @@ If the page needs something the store does not return, ask vertical 3 for it in 
    *Check:* tests with Starlette's test client, in the scratch database: approve gives `executed` and a dry-run
    message; reject gives `rejected` and no row in `action_log`; a second decision is refused with 409; an empty
    `decided_by` is refused with 400. This pull request shows the first deliverable: open it here.
-3. **The look, in one folder.** `brand/tokens.css` with the variables seam 6 names, `brand/logo.svg`, and the
-   font's files in `brand/fonts/`. The console serves the folder at `/brand/` and takes every colour, the font and
-   the radius from those variables: no colour written anywhere else. Merge this on its own, early: the chat's
-   restyle and the deck are waiting for it. *Check:* a test that every variable of seam 6 is in the file; the
-   page with the network off still shows its font.
+3. **The look, from `brand/`.** Vasiliki chooses the brand and commits it as `brand/` (seam 6). The console serves
+   the folder at `/brand/` and takes every colour, the font and the radius from its variables: no colour written
+   anywhere else. Until the folder is on `main`, declare the same variable names with placeholder values in the
+   page, and delete them when it lands. *Check:* once it has landed, no `--brand-` variable is declared in the
+   console's own files; the page with the network off still shows its font.
 4. **The page.** For the proposal on screen:
    - the delivery day and the action in words ("charge 13:00 to 15:00, sell 19:00 to 21:00, Berlin time");
    - a chart of the day: the median as a line, q10 to q90 as a band, the two windows shaded;

@@ -60,9 +60,9 @@ new `tests/test_loop_prices.py`, and for the stretch steps `compose/stack.overri
 
 ## Stretch: the chat looks like the console
 
-After step 5, and only when the console's first page is on `main`. Cut first if we are behind. LibreChat here is
-v0.8.7, pulled as `librechat:latest`; its whole theme is CSS variables (`--surface-*`, `--text-*`, `--border-*`, a
-gray scale, the font Inter) in a static build under `/app/client/dist`.
+After step 5, and only when `brand/` (Vasiliki's) and the console's first page are on `main`. Cut first if we are
+behind. LibreChat here is v0.8.7, pulled as `librechat:latest`; its whole theme is CSS variables (`--surface-*`,
+`--text-*`, `--border-*`, a gray scale, the font Inter) in a static build under `/app/client/dist`.
 
 8. **The chat in our words**, by configuration alone. `APP_TITLE` and `CUSTOM_FOOTER` in the compose override.
    In `config/librechat.yaml`: `interface.customWelcome`; one `modelSpecs` entry, "Battery planner", pinned to

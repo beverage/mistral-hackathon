@@ -9,7 +9,7 @@ Read this page at the start of every session, then the code you touch. Claude Co
 The plumbing for a forecast-then-decide loop, for the "Ahead of Time" hackathon (Mistral and ClickHouse, Paris,
 Saturday 5 December 2026). A series in ClickHouse, a Timestral forecast from SQL, Mistral Large 4 proposing one
 action from a fixed catalogue, a person approving it in a terminal, a dry run recorded, a trace in Langfuse.
-LibreChat is the chat surface. The example series is the Rhine gauge at Kaub.
+LibreChat is the chat surface. The series is the day-ahead price of Germany-Luxembourg, `PRICE_DE_LU`.
 
 ## Seven rules
 
@@ -46,10 +46,10 @@ Saturday" (4 Dec, 16:58) are over.
 
 **The idea is day-ahead electricity prices and a battery** (Alex, 5 Dec, 11:27): European day-ahead prices from
 public data, a price forecast, and one action for the battery proposed for a person to approve. The customer is a
-battery operator with 10 MWh. The battery is in Germany-Luxembourg, whose prices are built first, and France is a
-stretch goal (12:05). There is no fallback: the Rhine idea and the Texas plant room are dropped, and nobody works
-on them. `hack/backtest.py` is Kaub's pre-registration in code: the prices backtest goes in a file of its own,
-under `PREREG-PRICES.md`. `GLOSSARY.md` has the words: zone, action, policy.
+battery operator with 10 MWh. The battery is in Germany-Luxembourg (12:05), and France is cut (Quentin, 13:56):
+`PRICE_FR` is neither forecast, scored nor backtested. There is no fallback: the Rhine idea and the Texas plant
+room are dropped, and nobody works on them. `hack/backtest.py` is Kaub's pre-registration in code: the prices
+backtest goes in a file of its own, under `PREREG-PRICES.md`. `GLOSSARY.md` has the words: zone, action, policy.
 
 **Cutoffs on the day:** not set yet. Alex writes them on this line.
 
@@ -66,7 +66,7 @@ before you start.
 
 | Vertical | Owner | Owns | First deliverable |
 | --- | --- | --- | --- |
-| 1. Data and forecast | Quentin | The price series of Germany-Luxembourg and France (`scripts/pull_prices.py`, `scripts/load_prices.py`). The daily forecast stored in `forecast_steps` and its error against "same quarter-hour yesterday" and "a week before": the forecast SQL in `sql/` and a driver of its own in `hack/`. Weather as the next input, once the first error table exists | A stored forecast on `PRICE_DE_LU`, with its error on development days |
+| 1. Data and forecast | Quentin | The price series of Germany-Luxembourg (`scripts/pull_prices.py`, `scripts/load_prices.py`). The daily forecast stored in `forecast_steps` and its error against "same quarter-hour yesterday" and "a week before": the forecast SQL in `sql/` and a driver of its own in `hack/`. Weather as the next input, once the first error table exists | A stored forecast on `PRICE_DE_LU`, with its error on development days |
 | 2. Product and evaluation | Sami | The battery and its fixed list of actions: `config/battery.toml`, `hack/battery.py`. The prices backtest, in a file of its own: euros for the four policies (naive, forecast-only, agent, perfect hindsight), with the misses. `PREREG-PRICES.md`, which Alex puts in force | Naive and perfect-hindsight euros on German development prices |
 | 3. Loop and agents | Alex | The three agents (`docs/architecture.md`): the planner and the critic on the battery's actions, and the chat agent's tools; what the agent is shown, the gate, traces, scores and cost per run: `hack/agent.py`, `hack/tools.py`, `hack/catalogue.py`, `hack/store.py`, `hack/tracing.py`, `sql/proposals.sql`. LibreChat and the MCP server: `hack/server.py`, `config/librechat.yaml`. Merging, and the contracts below | One traced run that proposes an action on German prices, with the critic's verdict |
 | 4. Screen (UX) | Ziad | The approval console: pending proposals, the uncertainty band, the critic's verdict (`agree` or `concern`, with its note), approve or reject. A new `hack/console.py`. It calls `store.decide` and `store.execute` as `hack/decide.py` does, on a loopback port of its own, and is not a tool on the MCP server | The console showing a made-up pending proposal |
@@ -75,12 +75,12 @@ before you start.
 **The demo** has two surfaces. LibreChat is where a person asks open questions and gets forecasts and proposals;
 the console is where a person approves or rejects. The terminal approval stays as the thing that works first.
 
-**If we are behind**, the chat's restyle is cut first, then France, then weather. The German backtest table and
+**If we are behind**, the chat's restyle is cut first, then weather. The German backtest table and
 one traced, approved proposal are kept at all costs.
 
 **Contracts between the verticals**, kept by vertical 3:
 
-- **Series:** `PRICE_DE_LU` and `PRICE_FR` in `hack.points`, one price every 15 minutes, UTC.
+- **Series:** `PRICE_DE_LU` in `hack.points`, one price every 15 minutes, UTC.
 - **Forecast rows:** `forecast_steps` (`sql/forecast_steps.sql`), one row per series and step with the median,
   q10, q90, q01, q99 and the model, filled only for series whose name starts with `PRICE_`.
 - **Actions:** the `[[action]]` entries in `config/battery.toml`. The gate takes one action id from that list.
@@ -122,7 +122,7 @@ a scratch database for each test run.
 uv run pytest                        # about 6 s; needs ClickHouse on 127.0.0.1:8125
 python3 -I scripts/guard.py --all    # the guard over every tracked file, as CI runs it
 uv run python -m hack.server         # the MCP server on 127.0.0.1:8765; restart LibreChat after starting it
-uv run python -m hack.agent          # one agent run on the Kaub series (a few cents of Mistral)
+uv run python -m hack.agent          # one run on PRICE_DE_LU, planner then critic (a few cents of Mistral)
 uv run python -m hack.decide         # a person's: list, show, approve or reject
 uv run python -m hack.backtest --held-back --first-run    # Friday's table again, no Mistral call
 ```
@@ -135,12 +135,12 @@ series, no Mistral, no Langfuse. A test that needs the loaded series skips there
 | Path | What |
 | --- | --- |
 | `hack/` | The loop: `price_forecast` (one forecast per delivery day), `battery` (five actions and what each earns), `agent` (the planner and the critic), `tools` and `server` (what a model can call), `store` (proposals and the gate, in SQL), `decide` (the person's path), `tracing`, and `backtest_prices` beside the loop. `forecast`, `backtest` and `policies` are the Rhine's |
-| `config/` | `actions.toml` (task text and action catalogue), `costs.toml` (cost table), `librechat.yaml` |
+| `config/` | `battery.toml` (the battery and its five actions), `actions.toml` (the planner's task text), `prices.toml` (Mistral's price per token, for the cost per run), `librechat.yaml`. `costs.toml` and the `[[action]]` entries of `actions.toml` are the Rhine's |
 | `sql/` | Tables for the series and the proposals; the forecast query |
 | `compose/` | `stack.override.yml`: loopback ports and LibreChat's wiring, laid over the upstream stack. `librechat-brand/`: the chat's image, LibreChat's own plus `brand/` and one stylesheet, `chat.css` |
-| `scripts/` | `up.sh`, `down.sh`, `check.sh`, the gauge downloads and loader, and `guard.py` |
+| `scripts/` | `up.sh`, `down.sh`, `check.sh`, `pull_prices.py` and `load_prices.py`, `guard.py`. The gauge and Texas scripts are from earlier ideas |
 | `tests/` | Run against the real ClickHouse, in a scratch database |
-| `data/` | Gauge readings and the agent's kept answers. `data/history/` and `data/cache/forecast/` are not in git |
+| `data/` | The Rhine's gauge readings and kept answers, from earlier work. `data/history/` (the prices too) and `data/cache/forecast/` are not in git |
 | `docs/` | `architecture.md`, `handback.md`, `timings.md`, `prep-log.md`, `decisions/` |
 | `brand/` | The one look (seam 6): `tokens.css`, the font, the logo, and `preview.html` with the shared elements. Before any page, chart, chat style or slide, read `.claude/skills/brand-ui/SKILL.md`, whatever agent you are |
 | `vendor/` | The two upstream repos, cloned by `scripts/bootstrap.sh`. Not in git, never edited |

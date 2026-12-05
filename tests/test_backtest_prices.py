@@ -63,6 +63,7 @@ def test_forecast_only_takes_the_highest_median_and_is_scored_on_the_prices_the_
     wrong = backtest_prices.backtest(MODEL, DAYS[:1], prices, forecast_of(prices, swap=True))
     assert wrong["rows"][0]["forecast_only"] != "night" and wrong["forecast_only_eur"] <= 0
     assert "Forecast only" in backtest_prices.show(right, "X", DAYS[0], DAYS[0])
+    assert "850.00 EUR, 100.0% of the achievable gain" in backtest_prices.show(right, "X", DAYS[0], DAYS[0])
 
 
 def test_the_last_whole_day_skips_a_day_with_a_missing_quarter_hour():

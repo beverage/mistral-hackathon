@@ -25,6 +25,7 @@ DEV_FIRST, DEV_LAST = date(2025, 10, 1), date(2026, 10, 15)
 NAMED = [date(2026, 12, 3), date(2026, 12, 4)]  # reported by name whatever happened on them (PREREG-PRICES.md, 6)
 PREREG = Path(__file__).resolve().parent.parent / "PREREG-PRICES.md"
 FILES = Path(__file__).resolve().parent.parent / "data" / "history" / "prices"
+LOCAL = Path(__file__).resolve().parent.parent / "data" / "cache" / "local-forecast"  # scripts/local_timestral.py
 
 
 def load_prices(series: str, first: date, last: date, model: dict) -> dict[datetime, float]:
@@ -56,6 +57,11 @@ def forecast_steps(day: date, model: dict) -> list[dict]:
         from hack import forecast
         times = battery.quarter_hours(day, model["battery"])
         return forecast.fetch_forecast(SERIES, times[0] - battery.STEP, horizon=len(times))
+
+
+def local_steps(day: date) -> list[dict]:
+    """The forecast scripts/local_timestral.py made on this laptop for `day`. FileNotFoundError when it has not."""
+    return json.loads((LOCAL / SERIES / f"{day}.json").read_text())
 
 
 def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: str | None = None) -> dict:
@@ -108,6 +114,10 @@ def show(result: dict, series: str, first: date, last: date) -> str:
     lines.append("")
     share = result["hindsight_eur"] / result["ceiling_eur"] if result["ceiling_eur"] else None
     lines.append(f"Achievable gain (hindsight minus naive): {result['hindsight_eur'] - result['naive_eur']:,.2f} EUR.")
+    if "forecast_only_eur" in result:
+        gain, captured = result["hindsight_eur"] - result["naive_eur"], result["forecast_only_eur"] - result["naive_eur"]
+        lines.append(f"Captured by forecast only (forecast only minus naive): {captured:,.2f} EUR, "
+                     + (f"{captured / gain:.1%} of the achievable gain." if gain else "share undefined."))
     lines.append("Share of the ceiling the list reaches: " + (f"{share:.1%}." if share is not None else "undefined."))
     return "\n".join(lines)
 
@@ -153,10 +163,16 @@ def main() -> None:
     try:
         result = backtest(model, days(first, last), prices, lambda day: forecast_steps(day, model), year["naive"])
     except (urllib.error.URLError, OSError) as error:
-        print(f"Forecast only, {first} to {last}: not run, no forecast service ({type(error).__name__}).")
-        if not args.held_back:
-            return
-        result = backtest(model, days(first, last), prices, naive=year["naive"])
+        try:
+            result = backtest(model, days(first, last), prices, local_steps, year["naive"])
+            print("Forecast only: no forecast service, so Timestral-209M run on this laptop "
+                  "(scripts/local_timestral.py), same weights and context, not the stored forecasts.")
+        except FileNotFoundError:
+            print(f"Forecast only, {first} to {last}: not run, no forecast service ({type(error).__name__}) "
+                  "and no local forecast.")
+            if not args.held_back:
+                return
+            result = backtest(model, days(first, last), prices, naive=year["naive"])
     print(show(result, SERIES, first, last) + (named_days(result) if args.held_back else ""))
 
 

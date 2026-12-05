@@ -2,7 +2,8 @@
 
 It shows what the console would, from the same stored rows and nothing else: the day's price forecast as a
 median in its q10 to q90 band, the proposed action's two windows under their hours, every action of the list
-with its euros in the low, median and high case, the critic's verdict and the planner's reason.
+with its charge and sell times and its euros in the low, median and high case, the critic's verdict and the
+planner's reason.
 
 Pure text: render() returns a string and reads no database. Times are on the battery's clock (Berlin), money is
 euros without cents, prices are EUR/MWh. Colour is optional and every colour is read from brand/tokens.css, with
@@ -11,7 +12,7 @@ SELL, good and bad for euros earned and lost, warn for the critic's flag.
 """
 import re
 import textwrap
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -22,6 +23,7 @@ ROWS = 8  # the chart's height in lines; the median is drawn in half lines
 PER_COLUMN = 2  # quarter-hours in a column: 48 columns on an ordinary day
 MARGIN = 8  # characters before the chart's first column: the price and the axis
 LABEL = 10  # the width of a field's label, such as "CRITIC"
+CLOCK = 13  # the width of a window in the table, such as "13:00-15:00", and the gap after it
 WIDTH = 96
 CHARGE_MARK, SELL_MARK = "▓", "█"
 
@@ -54,6 +56,13 @@ def fits(shown: dict) -> bool:
 def euros(value: float) -> str:
     whole = round(value)
     return f"-€{-whole:,}" if whole < 0 else f"€{whole:,}"
+
+
+def clock(model: dict, opens: str) -> str:
+    """A window on the battery's clock, from when it opens to when it closes: "13:00-15:00"."""
+    length = battery.window_steps(model["battery"]) * battery.STEP
+    closes = datetime.combine(date.min, time.fromisoformat(opens)) + length
+    return f"{opens}-{closes:%H:%M}"
 
 
 def columns(steps: list[dict], zone: str) -> list[dict]:
@@ -167,12 +176,16 @@ def render(proposal: dict, shown: dict, colour: bool = False) -> str:
     lines += [windows(model, proposal["action_id"], steps, paint) + legend, ""]
 
     name = max(len(action_id) for action_id in by_id) + 2
-    lines.append(paint(f"  {'ACTION':<{name}}{'LOW':>10}{'MEDIAN':>10}{'HIGH':>10}", "muted"))
+    listed = {action["id"]: action for action in model["action"]}  # today's list: it has the windows
+    lines.append(paint(f"  {'ACTION':<{name}}{'CHARGE':<{CLOCK}}{'SELL':<{CLOCK}}{'LOW':>10}{'MEDIAN':>10}{'HIGH':>10}",
+                       "muted"))
     for action_id, action in by_id.items():
-        mine = action_id == proposal["action_id"]
+        mine, opens = action_id == proposal["action_id"], listed.get(action_id, {})
+        times = "".join(paint(f"{clock(model, opens[key]) if key in opens else '':<{CLOCK}}", colour, bold=mine)
+                        for key, colour in (("charge", "accent"), ("discharge", "")))
         cells = "".join(paint(f"{euros(action[case]):>10}", "bad" if round(action[case]) < 0 else "", bold=mine)
                         for case in ("low", "median", "high"))
-        lines.append(("▸ " if mine else "  ") + paint(f"{action_id:<{name}}", bold=mine) + cells)
+        lines.append(("▸ " if mine else "  ") + paint(f"{action_id:<{name}}", bold=mine) + times + cells)
     lines.append("")
 
     review = proposal["review"]

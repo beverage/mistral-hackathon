@@ -38,32 +38,37 @@ Achievable gain (hindsight minus naive): 51,464.24 EUR.
 Captured by forecast only (forecast only minus naive): 40,033.50 EUR, 77.8% of the achievable gain.
 Share of the ceiling the list reaches: 89.8%.
 
-Agent: 1 of 337 days have a kept answer; the table is on those days.
-PRICE_DE_LU, delivery days 2025-11-13 to 2025-11-13: 1 days. Euros, one cycle a day at most.
+Agent: 60 of 337 days have a kept answer; the table is on those days.
+PRICE_DE_LU, delivery days 2025-11-13 to 2026-10-10: 60 days. Euros, one cycle a day at most.
 
 | Action taken every day | Euros | Days it was hindsight's choice |
 | --- | ---: | ---: |
 | hold | 0.00 | 0 |
-| night_to_morning | 469.72 | 0 |
-| night_to_evening | 1,108.71 | 1 |
-| midday_to_evening (naive) | 398.26 | 0 |
-| midday_to_late_evening | 332.83 | 0 |
+| night_to_morning | -1,237.58 | 6 |
+| night_to_evening | 17,273.83 | 14 |
+| midday_to_evening (naive) | 53,486.35 | 32 |
+| midday_to_late_evening | 45,255.76 | 8 |
 
 | Policy | Euros |
 | --- | ---: |
-| Naive: midday_to_evening every day | 398.26 |
-| Forecast only: highest median of Timestral's forecast | 1,108.71 |
-| Agent: low effort, one run a day | 1,108.71 |
-| Perfect hindsight over the list | 1,108.71 |
-| Ceiling: best free pair of blocks (not a policy) | 1,131.54 |
+| Naive: midday_to_evening every day | 53,486.35 |
+| Forecast only: highest median of Timestral's forecast | 63,506.81 |
+| Agent: low effort, one run a day | 63,506.81 |
+| Perfect hindsight over the list | 65,157.94 |
+| Ceiling: best free pair of blocks (not a policy) | 73,043.97 |
 
-Achievable gain (hindsight minus naive): 710.45 EUR.
-Captured by forecast only (forecast only minus naive): 710.45 EUR, 100.0% of the achievable gain.
-Share of the ceiling the list reaches: 98.0%.
-Captured by the agent (agent minus naive): 710.45 EUR, 100.0% of the achievable gain.
+Achievable gain (hindsight minus naive): 11,671.59 EUR.
+Captured by forecast only (forecast only minus naive): 10,020.46 EUR, 85.9% of the achievable gain.
+Share of the ceiling the list reaches: 89.2%.
+Captured by the agent (agent minus naive): 10,020.46 EUR, 85.9% of the achievable gain.
 Runs without a valid proposal, scored as hold: 0.
-Risk checker's flags: 1; the flagged proposals earned 1,108.71 EUR, against 0.00 for hold.
+Risk checker's flags: 21; the flagged proposals earned 11,252.40 EUR, against 0.00 for hold.
 
-Misses: 0 days the agent's action lost money or earned less than midday_to_evening.
+Misses: 5 days the agent's action lost money or earned less than midday_to_evening.
 | Day | Agent | Euros | Naive's euros | Cost against naive |
 | --- | --- | ---: | ---: | ---: |
+| 2025-11-29 | night_to_evening (flagged) | -1.75 | -135.48 | 0.00 |
+| 2025-12-27 | night_to_evening (flagged) | 126.85 | 144.46 | 17.61 |
+| 2026-02-27 | night_to_evening (flagged) | 414.11 | 903.13 | 489.02 |
+| 2026-07-29 | midday_to_late_evening | 1,879.66 | 2,286.52 | 406.86 |
+| 2026-08-09 | midday_to_late_evening | 1,584.31 | 1,588.74 | 4.43 |

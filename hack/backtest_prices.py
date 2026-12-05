@@ -7,7 +7,7 @@ Rows: every action of config/battery.toml taken every day (the naive policy is t
 development days, and stays that one on held-back days), perfect hindsight over the list (`battery.best_action`),
 the ceiling (`battery.best_free_plan`, not a policy), and forecast only: the action with the highest median on
 Timestral's forecast, on the last --forecast-days days, when the forecast service answers, and the agent: one
-run of vertical 3's agent per day on the same days. Its answers are kept in data/cache/agent-prices/ and committed;
+run of vertical 3's agent per day on the same days. Its answers are kept in data/backtest-prices/ and committed;
 only --ask-agent calls Mistral, for the days not kept yet, so printing the table again costs nothing.
 
 Prices come from hack.points. When ClickHouse does not answer, from data/history/prices/<series>.json as
@@ -33,6 +33,7 @@ FILES = Path(__file__).resolve().parent.parent / "data" / "history" / "prices"
 LOCAL = Path(__file__).resolve().parent.parent / "data" / "cache" / "local-forecast"  # scripts/local_timestral.py
 EFFORT = "low"  # PREREG-PRICES.md, 9
 AGENT_DB = "hack_backtest_prices"  # the agent's proposals go here: nobody decides them and nothing runs
+KEPT = "../backtest-prices"  # hack.cache kind, relative to data/cache/: the spec keeps the answers in data/backtest-prices/
 
 
 def load_prices(series: str, first: date, last: date, model: dict) -> dict[datetime, float]:
@@ -108,7 +109,7 @@ def agent_answers(day_list: list[date], ask: bool) -> dict[date, dict]:
         try:
             for day in day_list:
                 key = {"series": SERIES, "day": f"{day}", "model": agent.MODEL, "effort": EFFORT, "prompt": prompt}
-                answer = cached("agent-prices", key, lambda: run(day)) if ask else stored("agent-prices", key)
+                answer = cached(KEPT, key, lambda: run(day)) if ask else stored(KEPT, key)
                 if answer is not None:
                     found[day] = answer
         finally:

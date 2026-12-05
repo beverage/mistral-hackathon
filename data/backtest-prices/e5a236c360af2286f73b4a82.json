@@ -1,0 +1,1 @@
+{"key": {"series": "PRICE_DE_LU", "day": "2025-12-05", "model": "mistral-large-4", "effort": "low", "prompt": "1f541953554b0cc7"}, "value": {"action_id": "night_to_morning", "error": null, "proposal_id": "p-1eb6e97e", "trace_id": "", "seconds": 5.39, "cost_usd": 0.005896}}

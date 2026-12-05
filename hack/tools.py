@@ -7,7 +7,7 @@ these, so there is one implementation of each tool.
 Every call is traced (hack/tracing.py): one observation per tool call, and
 inside get_forecast a span for the forecast itself.
 """
-from datetime import date, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from langfuse import get_client
@@ -46,6 +46,10 @@ def get_forecast(series: str, day: date) -> dict:
         steps, made_by = day_steps(series, day)
     except ValueError as error:  # not a price series
         return {"error": str(error)}
+    except RuntimeError as error:  # not stored, and it could not be made
+        if not can_forecast():
+            return {"error": f"no forecast for {day} is stored here, and this database cannot make one"}
+        return {"error": f"the forecast for {day} could not be made: {str(error)[:200]}"}
     model = battery.load()
     euros = battery.forecast_values(model, day, steps)
     shown = {
@@ -83,6 +87,27 @@ def day_steps(series: str, day: date) -> tuple[list[dict], str]:
                             "last_ts": f"{steps[-1]['ts']:%Y-%m-%d %H:%M:%S}",
                             "median_min": min(medians), "median_max": max(medians)})
     return steps, made_by
+
+
+def can_forecast() -> bool:
+    """Whether this ClickHouse can make a forecast: the remote one has no aiForecast and only reads stored ones."""
+    return bool(rows("SELECT 1 FROM system.functions WHERE name = 'aiForecastMultivariate'"))
+
+
+def newest_stored_day(series: str, latest: date) -> date | None:
+    """The newest delivery day, `latest` or earlier, whose price forecast is stored. None when there is none."""
+    from hack import price_forecast
+
+    params = {"steps_db": price_forecast.DATABASE, "series": series,
+              "asof": f"{price_forecast.asof_for(latest):%Y-%m-%d %H:%M:%S}"}
+    if not rows("SELECT 1 FROM system.tables WHERE database = {steps_db:String} AND name = 'forecast_steps'", params):
+        return None
+    found = rows("SELECT toString(asof) AS newest FROM {steps_db:Identifier}.forecast_steps WHERE arm = 'prices_only' "
+                 "AND series = {series:String} AND asof <= {asof:DateTime('UTC')} ORDER BY asof DESC LIMIT 1", params)
+    if not found:
+        return None
+    first_step = datetime.fromisoformat(found[0]["newest"]).replace(tzinfo=timezone.utc) + timedelta(seconds=STEP_S)
+    return first_step.astimezone(price_forecast.BERLIN).date()
 
 
 def steps_model(series: str, day: date) -> str:

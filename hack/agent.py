@@ -18,7 +18,9 @@ checker, unless --no-critic, flags a proposal whose action loses money in the
 low case. A rule makes that verdict (risk_verdict); a second Mistral call only
 writes the note a person reads beside it. The verdict goes to the reviews
 table, as the score critic_verdict on the trace, and beside the proposal in
-hack.decide. It decides nothing and blocks nothing. The trace also carries what
+hack.decide. It decides nothing and blocks nothing. A proposal made in the chat
+gets the rule's verdict with the rule's own sentences, from the MCP server and
+with no model call. The trace also carries what
 the proposed action is forecast to earn, as the scores forecast_eur (the median
 case) and low_case_eur. Every generation carries its cost (config/prices.toml),
 so the trace has the cost of the run. The proposal row keeps the trace id.
@@ -246,12 +248,13 @@ def parse_note(text) -> str:
     return note.strip() if isinstance(note, str) else ""
 
 
-def review(client: Mistral, proposal_id: str) -> dict:
+def review(client: Mistral | None, proposal_id: str) -> dict:
     """The risk checker. The rule decides the verdict; one Mistral call, with no tools, writes the note. Stores
     both, with the reviewer `risk_checker`, and scores the trace with the verdict.
 
-    A failed or unreadable call leaves the verdict as the rule made it, with the rule's own sentence as the
-    note. The proposal stays pending either way: a flag blocks nothing."""
+    With no client the rule's own sentences are the note and no model is called: the MCP server reviews a
+    chat's proposal that way. A failed or unreadable call leaves the same. The proposal stays pending either
+    way: a flag blocks nothing."""
     proposal = store.get_proposal(proposal_id)
     cases, shown = shown_cases(proposal)
     call = {"seconds": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "tool": None}
@@ -261,6 +264,7 @@ def review(client: Mistral, proposal_id: str) -> dict:
     else:
         others = other_actions(shown, proposal["action_id"])
         verdict = {"verdict": risk_verdict(cases), "note": rule_note(cases, others)}
+    if cases is not None and client is not None:
         messages = [
             {"role": "system", "content": RISK_CHECKER_PROMPT},
             {"role": "user", "content": json.dumps({

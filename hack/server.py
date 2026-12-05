@@ -14,6 +14,13 @@ one conversation together.
 "Tomorrow" is the delivery day after the newest price in the database, and no
 later day can be asked for. Set HACK_ASOF ("YYYY-MM-DD HH:MM:SS", UTC) to stand
 in for the newest price and replay an earlier moment.
+
+A ClickHouse without aiForecast, as the remote one, cannot make tomorrow's
+forecast. With no day asked for, the server then answers for the newest
+delivery day whose forecast is stored there, and says so in a note.
+
+A proposal made here gets the risk checker's rule as its review, with the
+rule's own sentences and no model call: the server holds no Mistral key.
 """
 import os
 from datetime import date, datetime, timedelta, timezone
@@ -22,7 +29,7 @@ from langfuse import get_client
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
-from hack import catalogue, price_forecast, store, tools
+from hack import agent, catalogue, price_forecast, store, tools
 from hack.forecast import last_reading
 
 HOST, PORT = "127.0.0.1", int(os.environ.get("HACK_MCP_PORT", "8765"))
@@ -41,7 +48,8 @@ mcp = MCPServer(
     instructions=(
         "A battery on the day-ahead electricity market. See what each action of its fixed list is forecast to "
         "earn on a delivery day, then propose one action for a person to approve or reject. "
-        "You cannot approve, reject or carry out a proposal yourself."
+        "You cannot approve, reject or carry out a proposal yourself. "
+        "Always tell the person which delivery day an answer is for, and pass on any note that comes with it."
     ),
 )
 
@@ -54,6 +62,18 @@ def next_delivery_day(series: str) -> date:
     return after.astimezone(price_forecast.BERLIN).date()
 
 
+def default_day(series: str, latest: date) -> tuple[date, str]:
+    """The day to answer for when none is asked: tomorrow. Where this ClickHouse can neither make tomorrow's
+    forecast nor has it stored, the newest earlier day it has one for, with a note for the person."""
+    if tools.can_forecast():
+        return latest, ""
+    stored = tools.newest_stored_day(series, latest)
+    if stored is None or stored == latest:
+        return latest, ""
+    return stored, (f"No forecast for {latest} is stored here, and this database cannot make one. "
+                    f"This is {stored}, the newest delivery day with a forecast.")
+
+
 @mcp.tool()
 def get_forecast(series: str = "PRICE_DE_LU", day: str = "") -> dict:
     """What each action of the battery's list is forecast to earn on one delivery day, in euros.
@@ -62,18 +82,19 @@ def get_forecast(series: str = "PRICE_DE_LU", day: str = "") -> dict:
     selling at the 10% quantile) and a high case (the other way round). Also the cheapest and the dearest
     hours of the median forecast. series is a day-ahead price series, PRICE_DE_LU. day is "YYYY-MM-DD", a
     local day in Europe/Berlin: leave it out for tomorrow, the day after the newest price.
-    Returns a forecast_id to quote in propose_action.
+    Returns a forecast_id to quote in propose_action, the day the answer is for, and a note when that day is
+    not tomorrow.
     """
     try:
         latest = next_delivery_day(series)
-        wanted = date.fromisoformat(day) if day else latest
+        wanted, note = (date.fromisoformat(day), "") if day else default_day(series, latest)
     except LookupError as error:
         return {"error": str(error)}
     except ValueError:
         return {"error": f"day must be YYYY-MM-DD, not {day!r}"}
     if wanted > latest:
         return {"error": f"{wanted} cannot be forecast yet: the newest price allows {latest} at the latest"}
-    return tools.get_forecast(series, wanted)
+    return {**({"note": note} if note else {}), **tools.get_forecast(series, wanted)}
 
 
 # The catalogue is part of the tool's description, so any client shows it to its model.
@@ -82,13 +103,21 @@ PROPOSE_ACTION = """Propose one action for a person to approve or reject. Stores
 action_id must come from the catalogue below. forecast_figures are the euro figures the proposal rests on,
 copied from get_forecast: [{"action_id": ..., "case": median|low|high, "value": ...}].
 
+The answer carries risk_check, the risk checker's verdict on the stored proposal: "concern" when the action
+loses money in the low case, otherwise "agree". Tell the person what it says. A concern is a flag for the
+person who decides. It is not a reason to withdraw the proposal or to propose `hold` in its place.
+
 Catalogue:
 """ + "\n".join(f"- {action_id}: {description}" for action_id, description in catalogue.actions().items())
 
 
 @mcp.tool(description=PROPOSE_ACTION)
 def propose_action(forecast_id: str, action_id: str, reason: str, forecast_figures: list[dict]) -> dict:
-    return tools.propose_action(forecast_id, action_id, reason, forecast_figures, proposed_by="mcp")
+    stored = tools.propose_action(forecast_id, action_id, reason, forecast_figures, proposed_by="mcp")
+    if "proposal_id" in stored:
+        check = agent.review(None, stored["proposal_id"])  # the rule alone: no model is called from here
+        stored["risk_check"] = {"verdict": check["verdict"], "note": check["note"]}
+    return stored
 
 
 @mcp.tool()

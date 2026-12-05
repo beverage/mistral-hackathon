@@ -53,10 +53,16 @@ flowchart TB
 3. **The model calls `propose_action`** with an action id, a reason and the figures it relied on. The proposal is
    stored, as pending, only if the action is in `config/actions.toml` and every figure is one it was shown.
    Otherwise it is told why and may try again.
-4. **A person decides** with `uv run python -m hack.decide`: list, show, then approve or reject. The decision is
+4. **The critic reviews it** (`hack.agent` only, unless `--no-critic`): a second Mistral call, with no tools,
+   reads the proposal and the forecast it rests on and answers `agree` or `concern` with a note. The verdict is a
+   row in `reviews`, the score `critic_verdict` on the trace, and a line in `hack.decide`'s view. It decides
+   nothing. The backtest runs the proposer alone, as `PREREG.md` measured it.
+5. **A person decides** with `uv run python -m hack.decide`: list, show, then approve or reject. The decision is
    a row in `decisions`.
-5. **An approved proposal runs as a dry run**: one row in `action_log` with a readable message.
-6. **Langfuse has the trace** of the run, and the decision is added to it as the score `human_decision`.
+6. **An approved proposal runs as a dry run**: one row in `action_log` with a readable message.
+7. **Langfuse has the trace** of the run: the roles `proposer` and `critic` under the root `agent-run`, each
+   generation with its tokens and its cost from `config/prices.toml`, and the decision as the score
+   `human_decision`. Stored forecasts name the model that made them (`forecasts.model`).
 
 A model reaches the tools in one of two ways, and both end in the same three functions in `hack/tools.py`:
 
@@ -85,6 +91,9 @@ A model reaches the tools in one of two ways, and both end in the same three fun
 | The task the model is given, and the actions it may propose | `config/actions.toml` |
 | What each action costs at a given level | `config/costs.toml`; `PREREG.md` limits what it may be tuned on |
 | The forecast query | `sql/forecast.sql`, called from `hack/forecast.py` |
+| The forecast of every series at once, stored in `series_forecasts` | `sql/forecast_all.sql`, run by `uv run python -m hack.forecast_all` |
+| What a Mistral call costs, for the cost per run | `config/prices.toml` |
+| The critic's instructions | `CRITIC_PROMPT` in `hack/agent.py` |
 | What a model can call | `hack/tools.py`; the agent and the MCP server both wrap it |
 | The tables and the gate | `sql/proposals.sql` and `hack/store.py` |
 | What is traced | `hack/agent.py`, `hack/tools.py`, `hack/tracing.py` |

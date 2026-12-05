@@ -44,11 +44,52 @@ in `docs/prep-log.md`: say so when asked what was brought.
 **Changes go through pull requests now**, as rule 2 says. The direct pushes to `main` that Alex allowed "until
 Saturday" (4 Dec, 16:58) are over.
 
+**The idea is day-ahead electricity prices and a battery** (Alex, 5 Dec, 11:27): European day-ahead prices from
+public data, a price forecast, and one action for the battery proposed for a person to approve. The customer is a
+battery operator with 10 MWh. The battery is in Germany-Luxembourg, whose prices are built first, and France is a
+stretch goal (12:05). There is no fallback: the Rhine idea and the Texas plant room are dropped, and nobody works
+on them. `hack/backtest.py` is Kaub's pre-registration in code: the prices backtest goes in a file of its own,
+under `PREREG-PRICES.md`. `GLOSSARY.md` has the words: zone, action, policy.
+
 **Cutoffs on the day:** not set yet. Alex writes them on this line.
 
 **Decisions** that constrain someone else or reverse a direction get one short file each in `docs/decisions/`
 (its README has the format). Not every choice: details go in the code. Check the titles there when your work
 touches someone else's. Timings and surprises go in `docs/timings.md`.
+
+## Five verticals
+
+The work is split in five (Alex, 5 Dec, 11:47; owners named at 12:08). Each vertical has one owner and its own
+files, so two sessions never write the same file. Your person tells you which vertical you are in.
+
+| Vertical | Owner | Owns | First deliverable |
+| --- | --- | --- | --- |
+| 1. Data and forecast | Quentin | The price series of Germany-Luxembourg and France (`scripts/pull_prices.py`, `scripts/load_prices.py`). The daily forecast stored in `forecast_steps` and its error against "same quarter-hour yesterday" and "a week before": the forecast SQL in `sql/` and a driver of its own in `hack/`. Weather as the next input, once the first error table exists | A stored forecast on `PRICE_DE_LU`, with its error on development days |
+| 2. Product and evaluation | Samien | The battery and its fixed list of actions: `config/battery.toml`, `hack/battery.py`. The prices backtest, in a file of its own: euros for the four policies (naive, forecast-only, agent, perfect hindsight), with the misses. `PREREG-PRICES.md`, which Alex puts in force | Naive and perfect-hindsight euros on German development prices |
+| 3. Loop and agents | Alex | Planner and risk checker on the battery's actions, what the agent is shown, the gate, traces, scores and cost per run: `hack/agent.py`, `hack/tools.py`, `hack/catalogue.py`, `hack/store.py`, `hack/tracing.py`, `sql/proposals.sql`. LibreChat and the MCP server: `hack/server.py`, `config/librechat.yaml`. Merging, and the contracts below | One traced run that proposes an action on German prices, with the checker's flag |
+| 4. Screen (UX) | Ziad | The approval console: pending proposals, the uncertainty band, the checker's flag, approve or reject. A new `hack/console.py`. It calls `store.decide` and `store.execute` as `hack/decide.py` does, on a loopback port of its own, and is not a tool on the MCP server | The console showing a made-up pending proposal |
+| 5. Pitch and submission | Vasiliki | Registration, `README.md`, the demo script, the video and the slide of misses; the Langfuse cloud project and its link for the judges; published sources for the battery's assumed figures | Team registered; an outline of the pitch |
+
+**The demo** has two surfaces. LibreChat is where a person asks open questions and gets forecasts and proposals;
+the console is where a person approves or rejects. The terminal approval stays as the thing that works first.
+
+**If we are behind**, France is cut first, then weather. The German backtest table and one traced, approved
+proposal are kept at all costs.
+
+**Contracts between the verticals**, kept by vertical 3:
+
+- **Series:** `PRICE_DE_LU` and `PRICE_FR` in `hack.points`, one price every 15 minutes, UTC.
+- **Forecast rows:** `forecast_steps` (`sql/forecast_steps.sql`), one row per series and step with the median,
+  q10, q90, q01, q99 and the model, filled only for series whose name starts with `PRICE_`.
+- **Actions:** the `[[action]]` entries in `config/battery.toml`. The gate takes one action id from that list.
+- **What the agent is shown:** for each action, the euros it is forecast to earn, with a low and a high case. It
+  picks one action.
+- **The risk checker** flags a proposal that loses money in the bad case: charging at the high end of the band
+  and selling at the low end. A flag shows beside the proposal and never blocks it. Nothing acts by itself.
+
+**Already here, not to be built again:** the quantile forecast from SQL and its cache, the `proposals`,
+`decisions` and `action_log` tables, traces and scores, the critic agent and cost per run, the price loaders and
+the battery's model.
 
 ## What a worktree shares
 

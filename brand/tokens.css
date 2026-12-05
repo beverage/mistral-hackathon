@@ -9,6 +9,6 @@
   --brand-good: #6fb59a;
   --brand-warn: #ee8a3a;
   --brand-bad: #e5483a;
-  --brand-font: "IBM Plex Sans", system-ui, sans-serif;
+  --brand-font: "Inter", system-ui, sans-serif;
   --brand-radius: 4px;
 }

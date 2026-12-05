@@ -38,7 +38,7 @@ first: it is the reference for every element below, built only from the tokens.
 
 Each is in `brand/preview.html`; copy its markup and classes.
 
-- **Header:** an index label (`03 / THE PROPOSAL`), then one title in 700. Labels are 13px, weight 500,
+- **Header:** an index label (`03 / THE PROPOSAL`), then one title in 800. Labels are 13px, weight 500,
   uppercase, letter-spacing 0.12em, muted. The logo (`brand/logo.svg`, five blocks) sits top right.
 - **Known prices:** one column per quarter-hour (96 a day), from zero, coloured in five steps from cheap to dear:
   accent, good, the good and warn mix, warn, bad. Hours at 00, 06, 12, 18, 24.
@@ -47,7 +47,7 @@ Each is in `brand/preview.html`; copy its markup and classes.
   `--brand-bg`.
 - **Proposal card:** surface, 1px border, radius. Label, critic chip (passes in good, flagged in warn, no
   review yet in muted), the action id, the windows, the model's reasons in plain text, then the euros, large
-  and in 700, good or bad.
+  and in 800, good or bad.
 - **Buttons:** Approve filled with the accent, Reject outlined. A flagged proposal keeps both: the person decides.
 - **States in the demo:** nothing pending (a muted, centred line), flagged (a 4px warn left edge), no review yet.
 - **Numbers:** `font-variant-numeric: tabular-nums`; euros as `€1,661`, no cents on screen.
@@ -62,4 +62,4 @@ fresh browser profile.
 
 - `uv run pytest tests/test_brand.py` passes.
 - `grep -rnE '#[0-9a-fA-F]{3,8}\b|rgb\(' <your files>` finds no colour outside `brand/`.
-- With the network off, your page still shows IBM Plex Sans.
+- With the network off, your page still shows Inter.

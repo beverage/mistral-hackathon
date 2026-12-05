@@ -124,10 +124,9 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 
 **At the opening**
 
-5. **Ask the hosts whether prior work is allowed.** The other open questions are in `HANDOFF.md`, section 8.
-   - If yes: say what was brought. `docs/prep-log.md` lists it with dates, and `pre-event` marks the line.
-   - If no: `docs/prep-log.md` ends with the steps to rebuild. The idea's own parts are `config/costs.toml`, the
-     catalogue and task text in `config/actions.toml`, `PREREG.md` and the held-back result.
+5. **Answered on Saturday at 10:33: prior work is allowed, and so is our own data.** When asked, say what was
+   brought: `docs/prep-log.md` lists it with dates, and the tag `pre-event` (`ad1f15b`) marks the line. The
+   other open questions are in `HANDOFF.md`, section 8.
 
 **Then, if the idea stays the Rhine at Kaub**
 
@@ -175,5 +174,6 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
    (8.5 against 11.0 cm) and shows no clear difference at 48 hours (17.2 against 19.8 cm).
 4. Decision layer: default 37,290, agent 37,095, hindsight 32,580 euros per 40' container; the agent captured 4%
    of the achievable gain with no false alarm; the held-back period is used up for Kaub.
-5. Ask the hosts about prior work first (tag `pre-event`, list in `docs/prep-log.md`); known flaws: the chat
-   lacks the cost table and drops the first word of answers; do not pull images at the venue.
+5. Prior work and our own data are allowed (the hosts, Saturday): `pre-event` marks what was brought and
+   `docs/prep-log.md` lists it; known flaws: the chat lacks the cost table and drops the first word of answers;
+   do not pull images at the venue.

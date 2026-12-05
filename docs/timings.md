@@ -985,3 +985,31 @@ MAE 19.9 against 21.2 without it over the year (-1.29, 90% interval [-1.96, -0.6
 - **Made on a laptop, not in SQL.** Cloud has no `aiForecastMultivariate`, and `sql/forecast_weather.sql` takes one
   weather series. The arm is the same weights through the `timestral` package's `known_covariates`.
 - **Not tuned.** Three cities and three variables, chosen before the first run and run once.
+
+## The loop on the remote ClickHouse (Saturday 5 December 2026, 14:05 to 14:20)
+
+Vertical 3, after its steps 3 to 5. The remote is ClickHouse Cloud: three replicas, no `aiForecast`.
+
+- `uv run pytest`, 121 tests: 16 s on the local ClickHouse, 110 s on the remote. One write and one read there:
+  0.7 s.
+- **The connection to the remote drops now and then**: "Connection reset by peer" in 3 of 8 test runs.
+  `hack/clickhouse.py` now sends a statement again, up to three sends.
+- **A write sent twice lands twice, unless it carries a token.** With one `insert_deduplication_token` on both
+  sends, the remote keeps one row, for a plain `INSERT` and for the gate's `INSERT ... SELECT`. The local
+  ClickHouse takes the token and keeps both rows. So a write is sent again only to the remote.
+- A row could be read straight after it was written, 40 times of 40. Sequential consistency is off on the
+  remote, so that is what was seen, not a promise.
+- **The same day gives other euros from the two forecasts.** For 15 October, `midday_to_evening`: median
+  1,220.96, low 396.19, high 2,670.20 from `aiForecast` in the local SQL; 1,221.38, 393.97 and 3,011.48 from the
+  laptop-made rows on the remote (`timestral-209m-local`). `night_to_morning` has a low case of 35.42 against
+  -0.83: not flagged from one, flagged from the other. Why they differ was not looked into.
+- **The rule flags 104 of the 337 stored development days**, taking the action with the best median: 86 of
+  them between 13 November and 28 February, none from May to September. On 102 of the 104 every action but `hold`
+  is flagged. Flagged days earned 458 EUR a day on average and lost money on 4; the others 1,365 EUR and 1.
+  Always taking the highest low case earns 317,969 EUR, below the best single action's 325,508 EUR.
+- **The planner did not hold on a flagged day**, in 7 flagged days tried at low effort, with the task text of
+  before or after this change: it proposed the action with the best median each time. The three days with the
+  worst low case for their median were among them.
+- One agent run on the remote with the checker: 9 to 11 s and 1 to 2 cents. The note on a flagged proposal
+  takes about 2,100 output tokens and up to 15 s; on a sound one, about 700 and 5 s.
+- Not run: an approval on the remote from this change; a drop during a real write, which only the tests make.

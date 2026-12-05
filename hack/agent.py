@@ -168,8 +168,10 @@ the low end.
 
 Write the note the person reads beside the verdict: one or two plain sentences they can act on. Say what the \
 proposed action is forecast to earn in the median case and what it earns or loses in the low case. On a concern, \
-also name the action of the list with the highest low case, with its low and its median figure. Copy figures as \
-they are given, in euros. Do not calculate new ones.
+also say how many of the other actions lose money in the low case too: `others` gives their number and names \
+them. When `all_of_them` is true, say that the flag is about the day, whose cheap and dear hours are close \
+together, and not about the choice between the actions. Do not recommend `hold` or any other action: the person \
+decides. Copy figures as they are given, in euros. Do not calculate new ones.
 
 Answer with a JSON object and nothing else: {"note": "one or two sentences"}.
 """
@@ -190,12 +192,25 @@ def risk_verdict(cases: dict) -> str:
     return "concern" if cases["low"] < 0 else "agree"
 
 
-def rule_note(cases: dict) -> str:
-    """The rule's own sentence: the note when the model's cannot be had."""
-    if cases["low"] < 0:
-        return (f"Loses money in the low case: {cases['low']:,.2f} EUR, against {cases['median']:,.2f} EUR "
-                "in the median case.")
-    return f"Earns {cases['low']:,.2f} EUR in the low case and {cases['median']:,.2f} EUR in the median case."
+def other_actions(shown: dict, action_id: str) -> dict:
+    """The actions the planner could have proposed instead, `hold` apart: how many, and which of them lose
+    money in the low case too. When all do, the flag says the day is thin, not that the choice is poor."""
+    others = [action for action in shown["actions"] if action["id"] not in (action_id, "hold")]
+    losing = [action["id"] for action in others if action["low"] < 0]
+    return {"count": len(others), "lose_money_in_the_low_case": losing,
+            "all_of_them": bool(others) and len(losing) == len(others)}
+
+
+def rule_note(cases: dict, others: dict) -> str:
+    """The rule's own sentences: the note when the model's cannot be had."""
+    if cases["low"] >= 0:
+        return f"Earns {cases['low']:,.2f} EUR in the low case and {cases['median']:,.2f} EUR in the median case."
+    losing = len(others["lose_money_in_the_low_case"])
+    note = (f"Loses money in the low case: {cases['low']:,.2f} EUR, against {cases['median']:,.2f} EUR in the "
+            f"median case. So do {losing} of the {others['count']} other actions.")
+    if others["all_of_them"]:
+        note += " The flag is about the day, not about the choice between the actions."
+    return note
 
 
 def score_euros(proposal_id: str) -> dict | None:
@@ -244,15 +259,14 @@ def review(client: Mistral, proposal_id: str) -> dict:
         verdict = {"verdict": "concern", "note": "The forecast this proposal rests on does not show what its "
                                                  "action earns, so the low case could not be checked."}
     else:
-        verdict = {"verdict": risk_verdict(cases), "note": rule_note(cases)}
+        others = other_actions(shown, proposal["action_id"])
+        verdict = {"verdict": risk_verdict(cases), "note": rule_note(cases, others)}
         messages = [
             {"role": "system", "content": RISK_CHECKER_PROMPT},
             {"role": "user", "content": json.dumps({
                 "day": shown.get("day"), "verdict": verdict["verdict"],
                 "proposed": {"action_id": proposal["action_id"], **cases},
-                "reason": proposal["reason"],
-                "actions": [{"action_id": action["id"], "description": action["description"],
-                             **{case: action[case] for case in tools.CASES}} for action in shown["actions"]]})},
+                "reason": proposal["reason"], "others": others})},
         ]
         started = time.monotonic()
         with get_client().start_as_current_observation(

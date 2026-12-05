@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The console: the user flow</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 64px; background: var(--brand-bg); color: var(--brand-text);
+    font-family: var(--brand-font); font-size: 16px; line-height: 1.5;
+  }
+  .label { font-size: 13px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand-muted); }
+  header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
+  h1 { margin: 8px 0 0; font-size: 44px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
+  .lead { max-width: 68ch; color: var(--brand-muted); margin: 12px 0 0; }
+  svg { width: 100%; height: auto; }
+  svg text { font-family: var(--brand-font); font-size: 15px; fill: var(--brand-text); }
+  svg .sub { fill: var(--brand-muted); font-size: 13px; }
+  svg .edge { fill: var(--brand-muted); font-size: 13px; }
+  .box { fill: var(--brand-surface); stroke: var(--brand-border); stroke-width: 1.5; }
+  .box.main { stroke: var(--brand-accent); stroke-width: 2; }
+  .box.warn { stroke: var(--brand-warn); stroke-width: 2; }
+  .box.end { stroke: var(--brand-good); stroke-width: 2; }
+  .box.quiet { stroke-dasharray: 6 5; }
+  .line { stroke: var(--brand-muted); stroke-width: 1.5; fill: none; }
+  .decision { fill: var(--brand-bg); stroke: var(--brand-text); stroke-width: 1.5; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="label">04 / The approval</div>
+      <h1>The console: the user flow</h1>
+      <p class="lead">What the battery's operator does on <code>http://127.0.0.1:8770</code>, from opening the page to the
+        dry run. A person makes every click; no agent does.</p>
+    </div>
+    <img src="logo.svg" alt="Cheap to dear, in five blocks" width="104" height="16">
+  </header>
+
+  <svg viewBox="0 0 1400 930" role="img" aria-label="The console's user flow">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--brand-muted)"></path>
+      </marker>
+    </defs>
+    <g class="line" marker-end="url(#arrow)">
+      <path d="M190 90 H268"></path>
+      <path d="M440 90 H518"></path>
+      <path d="M640 90 H718"></path>
+      <path d="M580 130 V198"></path>
+      <path d="M580 300 V355"></path>
+      <path d="M580 470 V538"></path>
+      <path d="M400 410 H182"></path>
+      <path d="M480 660 V688"></path>
+      <path d="M680 660 V688"></path>
+      <path d="M410 790 V828"></path>
+      <path d="M750 790 V828"></path>
+      <path d="M740 600 H1068" stroke-dasharray="6 5"></path>
+      <path d="M880 868 H1340 V20 H355 V48"></path>
+    </g>
+
+    <rect class="box" x="20" y="50" width="170" height="80" rx="4"></rect>
+    <text x="40" y="84">Opens the page</text>
+    <text class="sub" x="40" y="108">127.0.0.1:8770</text>
+
+    <rect class="box main" x="270" y="50" width="170" height="80" rx="4"></rect>
+    <text x="290" y="84">Pending list</text>
+    <text class="sub" x="290" y="108">oldest first</text>
+
+    <polygon class="decision" points="580,50 640,90 580,130 520,90"></polygon>
+    <text x="580" y="95" text-anchor="middle">Any?</text>
+
+    <rect class="box quiet" x="720" y="50" width="250" height="80" rx="4"></rect>
+    <text x="740" y="84">"Nothing pending"</text>
+    <text class="sub" x="740" y="108">end: nothing to decide</text>
+    <text class="edge" x="650" y="80">no</text>
+    <text class="edge" x="590" y="170">yes</text>
+
+    <rect class="box main" x="440" y="200" width="280" height="100" rx="4"></rect>
+    <text x="460" y="234">Picks one proposal</text>
+    <text class="sub" x="460" y="258">the only one opens by itself</text>
+    <text class="sub" x="460" y="280">tomorrow's day, Berlin time</text>
+
+    <rect class="box main" x="400" y="357" width="360" height="113" rx="4"></rect>
+    <text x="420" y="390">Reads it</text>
+    <text class="sub" x="420" y="414">the forecast band and the two windows</text>
+    <text class="sub" x="420" y="436">the five actions' euros: low, median, high</text>
+    <text class="sub" x="420" y="458">the planner's reason, the critic's verdict</text>
+
+    <rect class="box warn" x="20" y="360" width="160" height="100" rx="4"></rect>
+    <text x="40" y="394">Critic: concern</text>
+    <text class="sub" x="40" y="418">the note shows first</text>
+    <text class="sub" x="40" y="440">buttons stay</text>
+    <text class="edge" x="200" y="400">on a concern</text>
+
+    <rect class="box main" x="420" y="540" width="320" height="120" rx="4"></rect>
+    <text x="440" y="574">Types their name</text>
+    <text class="sub" x="440" y="598">a note if they want</text>
+    <text class="sub" x="440" y="620">focus starts here, never on Approve</text>
+    <text class="sub" x="440" y="642">no name: "Your name is needed"</text>
+
+    <rect class="box end" x="300" y="690" width="220" height="100" rx="4"></rect>
+    <text x="320" y="724">Approve</text>
+    <text class="sub" x="320" y="748">decide, then execute</text>
+    <text class="sub" x="320" y="770">the dry run is written</text>
+
+    <rect class="box" x="640" y="690" width="220" height="100" rx="4"></rect>
+    <text x="660" y="724">Reject</text>
+    <text class="sub" x="660" y="748">decide only</text>
+    <text class="sub" x="660" y="770">nothing is run</text>
+
+    <rect class="box end" x="250" y="830" width="320" height="76" rx="4"></rect>
+    <text x="270" y="862">"Approved by Ziad, 12:04 Berlin"</text>
+    <text class="sub" x="270" y="886">+ the dry-run message. No order sent.</text>
+
+    <rect class="box" x="620" y="830" width="260" height="76" rx="4"></rect>
+    <text x="640" y="862">"Rejected by Ziad, 12:04"</text>
+    <text class="sub" x="640" y="886">+ the note. Nothing logged.</text>
+
+    <rect class="box quiet" x="1070" y="540" width="310" height="100" rx="4"></rect>
+    <text x="1090" y="574">Already decided</text>
+    <text class="sub" x="1090" y="598">someone decided it first (409)</text>
+    <text class="sub" x="1090" y="620">shows who and when; no undo</text>
+    <text class="edge" x="880" y="590">on click</text>
+
+    <rect class="box quiet" x="20" y="540" width="300" height="100" rx="4"></rect>
+    <text x="40" y="574">Store not reachable</text>
+    <text class="sub" x="40" y="598">"Nothing was decided. Try again."</text>
+    <text class="sub" x="40" y="620">at any step; never a silent fail</text>
+
+    <text class="edge" x="1000" y="858">back to the pending list</text>
+  </svg>
+  <p class="lead">Names and times in quotes are examples of the wording, not data. Solid boxes are the main path;
+    dashed ones are the edges the demo can still meet. The trace link sits on the proposal, for whoever wants it.</p>
+</body>
+</html>

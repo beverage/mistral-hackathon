@@ -96,3 +96,18 @@ series, no Mistral, no Langfuse. A test that needs the loaded series skips there
 | `docs/` | `architecture.md`, `handback.md`, `timings.md`, `prep-log.md`, `decisions/` |
 | `vendor/` | The two upstream repos, cloned by `scripts/bootstrap.sh`. Not in git, never edited |
 | `PREREG.md` | The backtest's pre-registration. In force |
+
+<!-- teamroom:start -->
+## Parallel agents (teamroom)
+
+Other agents may be working in this repo at the same time, in other worktrees or on teammates' machines. The `teamroom` MCP server shows what they are changing.
+
+- When you start a task, call `teamroom_post_note` with your plan and the files you expect to change.
+- Before editing a file, call `teamroom_check_overlap` with it. If another session is changing it:
+  - Same lines or same behaviour (the same function's logic, a rename, a changed signature): stop, tell the user who is in the file and what they plan, and ask whether to wait, coordinate or continue.
+  - A different part of the file: tell the user in one line, keep their change intact, and continue.
+  - Not sure which: ask the user.
+- After you change a file someone else is in, post a note with `teamroom_post_note` saying what you changed, so they see it before they merge.
+- If a teamroom tool result starts with "Heads up", read it: another session just started changing a file you are working on.
+- Without MCP, the same works from the shell: `teamroom note "<plan>" --files a.ts,b.ts` and `teamroom check <files>`.
+<!-- teamroom:end -->

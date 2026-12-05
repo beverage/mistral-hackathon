@@ -7,7 +7,7 @@
 [battery]
 energy_mwh = 10.0             # Decided by Alex, 5 December 2026. Read here as the energy a full charge buys.
 power_mw = 5.0                # ASSUMPTION, not confirmed by Alex: two hours to fill or to empty.
-round_trip_efficiency = 0.85  # ASSUMPTION, not confirmed by Alex: of 10 MWh bought, 8.5 MWh is sold.
+round_trip_efficiency = 0.90  # ASSUMPTION, not confirmed by Alex: the team's plan says 90%. 10 MWh bought, 9 sold.
 cycles_per_day = 1            # ASSUMPTION, not confirmed by Alex: at most one full cycle a day.
 zone = "Europe/Paris"         # The clock the windows below are read on.
 
@@ -21,7 +21,7 @@ zone = "Europe/Paris"         # The clock the windows below are read on.
 # day-ahead prices usually move: cheap at night and around midday, dear in the morning and in the evening, with
 # the evening peak later in summer.
 #
-# With the battery above, the best of the list earned 93.5% of what the best free plan earned on those 380 days
+# With the battery above, the best of the list earned 93.7% of what the best free plan earned on those 380 days
 # (hack/battery.py: best_action against best_free_plan). That is measured on the days the list was chosen on,
 # so it is not a result. Not done: a choice on German prices, and windows that open on the half hour.
 #

@@ -2,7 +2,7 @@
 
 Every price here is invented and every UTC time is written out by hand, so the tests do not lean on the code's
 own reading of the Paris clock. Only the tests that say so read config/battery.toml. The figures in the
-comments: a full charge buys 10 MWh, 1.25 MWh in each quarter-hour, and 85% of it, 8.5 MWh, is sold.
+comments: a full charge buys 10 MWh, 1.25 MWh in each quarter-hour, and 90% of it, 9 MWh, is sold.
 """
 import random
 from datetime import date, datetime, timedelta, timezone
@@ -13,7 +13,7 @@ import pytest
 from hack import battery
 
 STEP = timedelta(minutes=15)
-MODEL = {"battery": {"energy_mwh": 10.0, "power_mw": 5.0, "round_trip_efficiency": 0.85, "cycles_per_day": 1,
+MODEL = {"battery": {"energy_mwh": 10.0, "power_mw": 5.0, "round_trip_efficiency": 0.90, "cycles_per_day": 1,
                      "zone": "Europe/Paris"},
          "action": [{"id": "hold"},
                     {"id": "night", "charge": "03:00", "discharge": "07:00"},
@@ -38,8 +38,8 @@ def prices(first: datetime, steps: int, base: float, *blocks: tuple) -> dict:
 
 def test_on_a_flat_day_no_pair_is_worth_more_than_doing_nothing():
     flat = prices(MIDNIGHT, 96, 50.0)
-    # 8.5 MWh sold at 50 is 425, 10 MWh bought at 50 is 500
-    assert battery.values(MODEL, DAY, flat) == {"hold": 0.0, "night": -75.0, "midday": -75.0}
+    # 9 MWh sold at 50 is 450, 10 MWh bought at 50 is 500
+    assert battery.values(MODEL, DAY, flat) == {"hold": 0.0, "night": -50.0, "midday": -50.0}
     assert battery.best_action(MODEL, DAY, flat) == ("hold", 0.0)
     assert battery.best_free_plan(MODEL, DAY, flat) == {"charge": None, "discharge": None, "value": 0.0}
     free = prices(MIDNIGHT, 96, 0.0)
@@ -55,10 +55,10 @@ def test_on_a_flat_day_no_pair_of_the_shipped_list_is_worth_more_than_doing_noth
 
 def test_a_known_spread_gives_the_euros_worked_out_by_hand():
     spread = prices(MIDNIGHT, 96, 60.0, (datetime(2026, 9, 1, 1, 0), 20.0), (datetime(2026, 9, 1, 5, 0), 100.0))
-    assert battery.value(MODEL, "night", DAY, spread) == 650.0  # 8.5 x 100 = 850 sold, 10 x 20 = 200 bought
-    assert battery.value(MODEL, "midday", DAY, spread) == -90.0  # 8.5 x 60 = 510 sold, 10 x 60 = 600 bought
+    assert battery.value(MODEL, "night", DAY, spread) == 700.0  # 9 x 100 = 900 sold, 10 x 20 = 200 bought
+    assert battery.value(MODEL, "midday", DAY, spread) == -60.0  # 9 x 60 = 540 sold, 10 x 60 = 600 bought
     assert battery.value(MODEL, "hold", DAY, spread) == 0.0
-    assert battery.best_action(MODEL, DAY, spread) == ("night", 650.0)
+    assert battery.best_action(MODEL, DAY, spread) == ("night", 700.0)
 
 
 def test_each_quarter_hour_is_paid_at_its_own_price():
@@ -66,24 +66,24 @@ def test_each_quarter_hour_is_paid_at_its_own_price():
     for n in range(8):
         uneven[datetime(2026, 9, 1, 1, 0) + n * STEP] = 10.0 + 2 * n  # 10, 12 ... 24: they add up to 136
         uneven[datetime(2026, 9, 1, 5, 0) + n * STEP] = 80.0 + 5 * n  # 80, 85 ... 115: they add up to 780
-    # bought: 1.25 MWh x 136 = 170. sold: 1.25 MWh x 0.85 x 780 = 828.75
-    assert battery.value(MODEL, "night", DAY, uneven) == 658.75
+    # bought: 1.25 MWh x 136 = 170. sold: 1.25 MWh x 0.9 x 780 = 877.5
+    assert battery.value(MODEL, "night", DAY, uneven) == 707.5
 
 
 def test_negative_prices_pay_the_battery_to_charge_and_charge_it_to_sell():
     paid = prices(MIDNIGHT, 96, 60.0, (datetime(2026, 9, 1, 1, 0), -20.0), (datetime(2026, 9, 1, 5, 0), 30.0))
-    assert battery.value(MODEL, "night", DAY, paid) == 455.0  # 8.5 x 30 = 255 sold, 10 x 20 = 200 received to charge
+    assert battery.value(MODEL, "night", DAY, paid) == 470.0  # 9 x 30 = 270 sold, 10 x 20 = 200 received to charge
     both = prices(MIDNIGHT, 96, 60.0, (datetime(2026, 9, 1, 1, 0), -50.0), (datetime(2026, 9, 1, 5, 0), -10.0))
-    assert battery.value(MODEL, "night", DAY, both) == 415.0  # 10 x 50 = 500 received, 8.5 x 10 = 85 paid to sell
+    assert battery.value(MODEL, "night", DAY, both) == 410.0  # 10 x 50 = 500 received, 9 x 10 = 90 paid to sell
 
 
 def test_on_a_flat_negative_day_the_energy_lost_is_energy_paid_for():
-    # Worth knowing before anyone reads a total: below zero the 15% lost earns. 10 x 10 received, 8.5 x 10 paid.
+    # Worth knowing before anyone reads a total: below zero the 10% lost earns. 10 x 10 received, 9 x 10 paid.
     below = prices(MIDNIGHT, 96, -10.0)
-    assert battery.values(MODEL, DAY, below) == {"hold": 0.0, "night": 15.0, "midday": 15.0}
-    assert battery.best_action(MODEL, DAY, below) == ("night", 15.0)  # the first of the two in the list
+    assert battery.values(MODEL, DAY, below) == {"hold": 0.0, "night": 10.0, "midday": 10.0}
+    assert battery.best_action(MODEL, DAY, below) == ("night", 10.0)  # the first of the two in the list
     assert battery.best_free_plan(MODEL, DAY, below) == {  # the earliest pair of the day
-        "charge": datetime(2026, 8, 31, 22, 0), "discharge": datetime(2026, 9, 1, 0, 0), "value": 15.0}
+        "charge": datetime(2026, 8, 31, 22, 0), "discharge": datetime(2026, 9, 1, 0, 0), "value": 10.0}
 
 
 def test_the_day_the_clocks_go_forward_has_92_quarter_hours_and_its_windows_move_in_utc():
@@ -96,7 +96,7 @@ def test_the_day_the_clocks_go_forward_has_92_quarter_hours_and_its_windows_move
     # hour out either way and half of each window would land on the price of 60.
     spread = prices(FORWARD_MIDNIGHT, 92, 60.0,
                     (datetime(2026, 3, 29, 1, 0), 20.0), (datetime(2026, 3, 29, 5, 0), 100.0))
-    assert battery.value(MODEL, "night", FORWARD, spread) == 650.0
+    assert battery.value(MODEL, "night", FORWARD, spread) == 700.0
 
 
 def test_the_day_the_clocks_go_back_has_100_quarter_hours_and_its_windows_move_in_utc():
@@ -107,7 +107,7 @@ def test_the_day_the_clocks_go_back_has_100_quarter_hours_and_its_windows_move_i
     # 03:00 to 05:00 and 07:00 to 09:00 in Paris are 02:00 to 04:00 and 06:00 to 08:00 UTC from this day on.
     spread = prices(BACK_MIDNIGHT, 100, 60.0,
                     (datetime(2026, 10, 25, 2, 0), 20.0), (datetime(2026, 10, 25, 6, 0), 100.0))
-    assert battery.value(MODEL, "night", BACK, spread) == 650.0
+    assert battery.value(MODEL, "night", BACK, spread) == 700.0
 
 
 def test_the_free_plan_reaches_every_quarter_hour_of_both_clock_change_days():
@@ -115,19 +115,19 @@ def test_the_free_plan_reaches_every_quarter_hour_of_both_clock_change_days():
     forward = prices(FORWARD_MIDNIGHT, 92, 60.0,
                      (datetime(2026, 3, 29, 0, 0), 20.0), (datetime(2026, 3, 29, 20, 0), 100.0))
     assert battery.best_free_plan(MODEL, FORWARD, forward) == {
-        "charge": datetime(2026, 3, 29, 0, 0), "discharge": datetime(2026, 3, 29, 20, 0), "value": 650.0}
+        "charge": datetime(2026, 3, 29, 0, 0), "discharge": datetime(2026, 3, 29, 20, 0), "value": 700.0}
     # Cheap in the hour the clock plays twice (02:00 to 03:00 in Paris, two hours long), dear in the day's last two.
     back = prices(BACK_MIDNIGHT, 100, 60.0,
                   (datetime(2026, 10, 25, 0, 0), 20.0), (datetime(2026, 10, 25, 21, 0), 100.0))
     assert battery.best_free_plan(MODEL, BACK, back) == {
-        "charge": datetime(2026, 10, 25, 0, 0), "discharge": datetime(2026, 10, 25, 21, 0), "value": 650.0}
-    assert battery.best_action(MODEL, BACK, back) == ("hold", 0.0)  # what the fixed list gives up that day: 650
+        "charge": datetime(2026, 10, 25, 0, 0), "discharge": datetime(2026, 10, 25, 21, 0), "value": 700.0}
+    assert battery.best_action(MODEL, BACK, back) == ("hold", 0.0)  # what the fixed list gives up that day: 700
 
 
 def test_the_free_plan_finds_blocks_the_list_does_not_have_on_any_quarter_hour():
     off_list = prices(MIDNIGHT, 96, 60.0, (datetime(2026, 9, 1, 8, 15), 20.0), (datetime(2026, 9, 1, 12, 30), 100.0))
     assert battery.best_free_plan(MODEL, DAY, off_list) == {
-        "charge": datetime(2026, 9, 1, 8, 15), "discharge": datetime(2026, 9, 1, 12, 30), "value": 650.0}
+        "charge": datetime(2026, 9, 1, 8, 15), "discharge": datetime(2026, 9, 1, 12, 30), "value": 700.0}
     assert battery.best_action(MODEL, DAY, off_list) == ("hold", 0.0)
 
 
@@ -150,7 +150,7 @@ def test_a_missing_price_is_refused_and_not_guessed():
     del holed[datetime(2026, 9, 1, 1, 30)]  # in the night charge window
     with pytest.raises(battery.MissingPrice, match="2026-09-01 01:30 UTC"):
         battery.value(MODEL, "night", DAY, holed)
-    assert battery.value(MODEL, "midday", DAY, holed) == -75.0  # its own two windows are whole
+    assert battery.value(MODEL, "midday", DAY, holed) == -50.0  # its own two windows are whole
     with pytest.raises(battery.MissingPrice):
         battery.best_free_plan(MODEL, DAY, holed)  # needs the whole day
     with pytest.raises(LookupError, match="no action 'sell_everything'"):
@@ -161,7 +161,7 @@ def test_prices_may_come_as_pairs_and_with_a_zone():
     spread = prices(MIDNIGHT, 96, 60.0, (datetime(2026, 9, 1, 1, 0), 20.0), (datetime(2026, 9, 1, 5, 0), 100.0))
     in_utc = [(at.replace(tzinfo=timezone.utc), price) for at, price in spread.items()]
     in_paris = [(at.astimezone(ZoneInfo("Europe/Paris")), price) for at, price in in_utc]
-    assert battery.value(MODEL, "night", DAY, in_utc) == battery.value(MODEL, "night", DAY, in_paris) == 650.0
+    assert battery.value(MODEL, "night", DAY, in_utc) == battery.value(MODEL, "night", DAY, in_paris) == 700.0
 
 
 def test_the_shipped_file_has_the_decided_size_and_a_list_the_gate_can_take():

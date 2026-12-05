@@ -34,10 +34,9 @@ def test_a_stored_forecast_names_the_model_that_made_it():
     assert store.get_forecast(forecast_id)["model"] == "timestral-209m"
 
 
-def test_the_critic_reviews_but_does_not_decide():
-    proposal_id = new_proposal()
-    verdict = agent.review(fake_client('{"verdict": "concern", "note": "the q10 is close to a dearer band"}'),
-                           proposal_id)
+def test_the_risk_checker_reviews_but_does_not_decide():
+    proposal_id = new_proposal()  # its action loses 29.62 EUR in the low case: the rule's concern
+    verdict = agent.review(fake_client('{"note": "loses 29.62 EUR in the low case"}'), proposal_id)
     assert verdict["verdict"] == "concern" and verdict["call"]["prompt_tokens"] == 1000
     proposal = store.get_proposal(proposal_id)
     assert proposal["review"]["verdict"] == "concern"
@@ -46,10 +45,10 @@ def test_the_critic_reviews_but_does_not_decide():
         store.execute(proposal_id)
 
 
-def test_an_unreadable_critic_answer_is_a_concern():
-    assert agent.parse_verdict("not json")["verdict"] == "concern"
-    assert agent.parse_verdict('{"note": "no verdict"}')["verdict"] == "concern"
-    assert agent.parse_verdict('{"verdict": "agree", "note": "fine"}') == {"verdict": "agree", "note": "fine"}
+def test_an_unreadable_note_is_no_note():
+    assert agent.parse_note("not json") == "" and agent.parse_note(None) == ""
+    assert agent.parse_note('["a list"]') == "" and agent.parse_note('{"note": 3}') == ""
+    assert agent.parse_note('{"note": " fine "}') == "fine"
 
 
 def test_a_review_needs_a_known_verdict_and_proposal():

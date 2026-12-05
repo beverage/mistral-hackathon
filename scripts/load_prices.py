@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Load the day-ahead prices into ClickHouse: the development period, unless told otherwise.
 
-    uv run python -I scripts/load_prices.py               # both zones
+    uv run python -I scripts/load_prices.py               # PRICE_DE_LU: France is not used
     uv run python -I scripts/load_prices.py PRICE_FR      # only the ones named
     uv run python -I scripts/load_prices.py --held-back   # with the held-back readings
 
@@ -88,7 +88,7 @@ def main() -> int:
     held_back = "--held-back" in sys.argv[1:]
     if held_back:
         print(f"{PREREG_FILE} is in force (commit {prereg_commit()}): loading the held-back readings too.")
-    names = [arg for arg in sys.argv[1:] if arg != "--held-back"] or list(ZONES)
+    names = [arg for arg in sys.argv[1:] if arg != "--held-back"] or ["PRICE_DE_LU"]  # France is cut
     for name in names:
         if name not in ZONES:
             print(f"ERROR: {name} is not one of {', '.join(ZONES)}", file=sys.stderr)

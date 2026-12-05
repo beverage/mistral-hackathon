@@ -1,0 +1,5 @@
+# The build context is the repository root. Only these two folders may enter the image: nothing else of the
+# repository, and no .env.
+*
+!brand
+!compose/librechat-brand

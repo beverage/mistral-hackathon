@@ -1,12 +1,22 @@
-# Flow-test catalogue. Three placeholder actions that prove the loop end to end.
-# Everything specific to an idea belongs in this file and in costs.toml: the task
-# the agent is given, the actions it may propose, and what they cost.
-# wait_days is how many days after the decision the action is carried out.
+# The task the planner is given (hack/agent.py puts it in its prompt, with the battery's list of actions from
+# config/battery.toml). It is frozen with the prompt when PREREG-PRICES.md is put in force.
+#
+# The [[action]] entries below are the Rhine's, from before the battery. Nothing proposes them any more: they
+# stay for catalogue.wait_days(), which only the Rhine backtest (hack/policies.py) uses.
 
 task = """
-A barge is due to load on the Rhine. Its draught, and so the cargo it can carry, is limited by the water level \
-at Kaub. The level series is in centimetres above the gauge zero, one reading every 15 minutes. Decide whether \
-to load today or to postpone.
+A battery sells on the day-ahead electricity market. On one delivery day it may charge once, in one window, and \
+sell that energy in a later window of the same day, or do nothing. Propose one action from the list for the \
+delivery day you are given.
+
+For each action, get_forecast returns the euros it is forecast to earn on that day in three cases. `median` is \
+the action on the median price forecast. `low` is the bad case: charging at the high end of the forecast band and \
+selling at the low end. `high` is the good case, the other way round. The low and the high case set both ends of \
+the band against the action at once: they show how much rides on the forecast, not what is likely. On a day with \
+a small spread between its cheap and its dear hours, the low case of every action can be below zero. That alone \
+is no reason to hold: a risk checker marks it for the person who decides. Use the three cases to choose between \
+the actions, and say in your reason what the low case of your choice is. Propose `hold` only when no action earns \
+in the median case.
 """
 
 [[action]]

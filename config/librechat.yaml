@@ -1,9 +1,13 @@
-# LibreChat configuration with our two additions (milestone M6).
+# LibreChat configuration with our changes (milestone M6, and vertical 3's step 8).
 #
-# This is vendor/agentic-data-stack/librechat.yaml (commit 8da0a6b) with two blocks added, each marked ADDED:
+# This is vendor/agentic-data-stack/librechat.yaml (commit 8da0a6b) with these changes, each marked ADDED or
+# REMOVED:
 #   1. Mistral Large 4 as a custom endpoint.
 #   2. Our MCP server (hack/server.py) under mcpServers.
-# Everything else is the stack's file, unchanged. compose/stack.override.yml mounts this file into the
+#   3. The chat in our words: a welcome line, one model spec, and the menus and endpoints the demo does not
+#      use taken out. The title and the footer are in compose/stack.override.yml.
+# Everything else is the stack's file, unchanged. Every option name was checked against the schema of
+# LibreChat v0.8.7, the version in the image. compose/stack.override.yml mounts this file into the
 # LibreChat container and points CONFIG_PATH at it; vendor/ is not edited.
 # After changing this file: scripts/up.sh (it recreates the LibreChat container only if needed), or
 # docker restart agentic-data-stack-librechat-1.
@@ -18,6 +22,24 @@ cache: true
 # Interface configuration
 interface:
   fileCitations: true
+
+  # ADDED. The line above the message box of a new chat.
+  customWelcome: "Ask what the battery should do tomorrow."
+
+  # ADDED. Menus the demo does not use. LibreChat writes each of these into its database when it starts, as
+  # a permission of the roles USER and ADMIN, and keeps what it wrote: deleting a line here does not bring
+  # the menu back. Set it to true instead. With agents off the chat still calls our MCP tools.
+  prompts: false
+  bookmarks: false
+  multiConvo: false
+  memories: false
+  temporaryChat: false
+  webSearch: false
+  fileSearch: false
+  skills: false
+  agents: false
+  marketplace:
+    use: false
 
   # MCP Servers configuration
   # Controls user permissions for MCP (Model Context Protocol) server management
@@ -60,14 +82,24 @@ endpoints:
       - ocr
       - skills
       - subagents
-  openAI:
-    fetch: true
+  # REMOVED: the stack's openAI, anthropic and google blocks. We use none of the three. The stack's .env
+  # still switches them on in the server; the model spec below is what keeps them out of the menu.
 
-  anthropic:
-    fetch: true
-
-  google:
-    fetch: true
+# ADDED. The one entry in the chat's model menu. With a list here and nothing said under interface,
+# LibreChat hides its own menu of endpoints and models, its presets and its parameters. The preset pins the
+# model of hack/agent.py on the endpoint above; mcpServers switches our server on for every new chat, so
+# nobody has to pick it. enforce stays at its default, false: the menu shows this entry alone either way.
+modelSpecs:
+  list:
+    - name: "battery-planner"
+      label: "Battery planner"
+      description: "Forecasts tomorrow's prices and proposes one action for the battery. A person approves it."
+      default: true
+      mcpServers:
+        - "hack"
+      preset:
+        endpoint: "Mistral"
+        model: "mistral-large-4"
 
 mcpSettings:
   allowedDomains:

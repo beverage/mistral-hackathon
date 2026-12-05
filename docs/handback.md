@@ -177,3 +177,22 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 5. Prior work and our own data are allowed (the hosts, Saturday): `pre-event` marks what was brought and
    `docs/prep-log.md` lists it; known flaws: the chat lacks the cost table and drops the first word of answers;
    do not pull images at the venue.
+
+## 5. Saturday, vertical 1: data and forecast (Quentin, 13:40)
+
+**Done, on `main`.** `hack/price_forecast.py` gives seam 1: `asof_for(day)` and `steps_for(day, series, arm)`,
+one forecast per delivery day in `hack.forecast_steps` (#13). The error table of `PREREG-PRICES.md` section 5
+is in SQL (#18). On 60 development days (17 August to 15 October 2026, `PRICE_DE_LU`), Timestral's median beats
+both baselines: 29.4 EUR/MWh against 43.1 for the same quarter-hour yesterday and 53.6 for a week before. Its
+q10-q90 band holds 69% of the prices, not 80% (`docs/forecast-prices-dev.txt`, #24).
+
+**The ClickHouse Cloud service has no `aiForecast`.** It holds the development prices of both zones and the
+337 days of forecasts that Sami made on a laptop with `scripts/local_timestral.py`, stored as
+`timestral-209m-local`. Cloud cannot make a new forecast. `get_forecast` and every model call fail there; only
+stored days can be read. Port 8443 is blocked on the venue's network, so Cloud is reached on 443.
+
+**Left, in order:**
+1. The year from 13 November 2025: everything is stored, about 5 minutes, no model call.
+2. The held-back days, once `PREREG-PRICES.md` is in force. Their forecasts must also be made locally.
+3. Weather, as arm `with_weather`: series `WX_…` not downloaded yet.
+4. France is cut (`docs/decisions/`): Germany-Luxembourg only.

@@ -940,4 +940,76 @@ same quarter-hour yesterday and 53.6 for a week before). Its q10-q90 band holds 
   `CLICKHOUSE_URL` has no port.
 - **`scripts/load_prices.py` sent no credentials**, so it failed on Cloud. It now sends the same two headers as
   `hack/clickhouse.py`.
-- Not run: the full development year from 13 November 2025, and France.
+- The full development year, run at 13:45 (`--days 337`, 3 min 26 s, every forecast stored): MAE 21.2 against
+  31.1 and 38.2, both "beats"; q10-q90 holds 77.2%. The last 60 days are the hardest of the year. France is cut.
+
+## The chat in our look (Saturday 5 December 2026, 13:28 to 13:43)
+
+Vertical 3's step 9, `compose/librechat-brand/`. It was tried in a throwaway LibreChat on a port and a database
+of its own, with a second MCP server writing to a scratch database. The demo stack was not restarted.
+
+- Building the chat's image through Compose: about a second, with the layer cache or without it. The base is
+  the digest in the table of image digests above, already on this laptop. A laptop that holds another
+  `librechat:latest` pulls it once.
+- **LibreChat's theme is not all variables**, as the kick-off page assumed. v0.8.7 has its gray scale and its
+  theme colours as variables, and a third set read as `hsl(var(--name))`. But 66 gray and 37 green utility
+  classes have the colour compiled in. The stylesheet sets the variables and overrides the few such classes
+  seen on the demo's screens. A screen off the demo's path may still show a stock gray.
+- **A stylesheet cannot switch the dark theme on.** The dark styles hang on a class that LibreChat's own code
+  puts on the page, from a key in the browser's storage. The image's page sets that key before the app starts:
+  one line of script, the only part of the restyle that is not a stylesheet.
+- **LibreChat lets a browser keep a stylesheet for two days** (`max-age=172800`). The three links carry a hash
+  of the stylesheets' contents, so a changed look shows at the next load.
+- **From a worktree, Compose puts the build context in the primary checkout**: two folders up from the stack's
+  directory, which is the primary's `vendor/`. The image was built from the worktree with `docker build`, and
+  through a Compose file of the same two keys.
+- Not done: our logo and favicon in place of LibreChat's (there is no square mark yet); the build with the
+  network off; the demo stack started from the new image, which is a person's `./scripts/up.sh`.
+
+## The weather arm (Saturday 5 December 2026, 13:30 to 14:20)
+
+Vertical 1, step 6. Temperature, wind at 100 m and solar radiation for Hamburg, Berlin and Munich, from
+Open-Meteo's Previous Runs API (`_previous_day1`: the value as forecast the day before, never as measured; CC BY
+4.0). Shown to Timestral as nine known covariates over the context and the delivery day. The weather helps:
+MAE 19.9 against 21.2 without it over the year (-1.29, 90% interval [-1.96, -0.63], beats), and 26.7 against
+29.4 on the last 60 days (-2.74, [-4.21, -1.25], beats). The q10-q90 band holds 78.4% of the year's prices.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `scripts/pull_weather.py`, three cities | a few seconds | 2025-09-25 to today, every 15 minutes, no gap from 25 September |
+| `scripts/load_weather.py` to Cloud | a few seconds | nine `WX_` series, 37,048 rows each, up to 15 October 21:45 UTC |
+| `scripts/local_timestral_weather.py --days 337`, on the laptop's GPU | 8 min 39 s | batches of 16 days of the same length, so no day sees the weather of D+1 |
+| `price_forecast --load-local ... --arm with_weather` | 2 min 24 s | stored as `model = 'timestral-209m-local-weather'` |
+| `price_forecast --days 337 --arm with_weather` | 5 min 3 s | scores both arms; no model call |
+
+- **Made on a laptop, not in SQL.** Cloud has no `aiForecastMultivariate`, and `sql/forecast_weather.sql` takes one
+  weather series. The arm is the same weights through the `timestral` package's `known_covariates`.
+- **Not tuned.** Three cities and three variables, chosen before the first run and run once.
+
+## The loop on the remote ClickHouse (Saturday 5 December 2026, 14:05 to 14:20)
+
+Vertical 3, after its steps 3 to 5. The remote is ClickHouse Cloud: three replicas, no `aiForecast`.
+
+- `uv run pytest`, 121 tests: 16 s on the local ClickHouse, 110 s on the remote. One write and one read there:
+  0.7 s.
+- **The connection to the remote drops now and then**: "Connection reset by peer" in 3 of 8 test runs.
+  `hack/clickhouse.py` now sends a statement again, up to three sends.
+- **A write sent twice lands twice, unless it carries a token.** With one `insert_deduplication_token` on both
+  sends, the remote keeps one row, for a plain `INSERT` and for the gate's `INSERT ... SELECT`. The local
+  ClickHouse takes the token and keeps both rows. So a write is sent again only to the remote.
+- A row could be read straight after it was written, 40 times of 40. Sequential consistency is off on the
+  remote, so that is what was seen, not a promise.
+- **The same day gives other euros from the two forecasts.** For 15 October, `midday_to_evening`: median
+  1,220.96, low 396.19, high 2,670.20 from `aiForecast` in the local SQL; 1,221.38, 393.97 and 3,011.48 from the
+  laptop-made rows on the remote (`timestral-209m-local`). `night_to_morning` has a low case of 35.42 against
+  -0.83: not flagged from one, flagged from the other. Why they differ was not looked into.
+- **The rule flags 104 of the 337 stored development days**, taking the action with the best median: 86 of
+  them between 13 November and 28 February, none from May to September. On 102 of the 104 every action but `hold`
+  is flagged. Flagged days earned 458 EUR a day on average and lost money on 4; the others 1,365 EUR and 1.
+  Always taking the highest low case earns 317,969 EUR, below the best single action's 325,508 EUR.
+- **The planner did not hold on a flagged day**, in 7 flagged days tried at low effort, with the task text of
+  before or after this change: it proposed the action with the best median each time. The three days with the
+  worst low case for their median were among them.
+- One agent run on the remote with the checker: 9 to 11 s and 1 to 2 cents. The note on a flagged proposal
+  takes about 2,100 output tokens and up to 15 s; on a sound one, about 700 and 5 s.
+- Not run: an approval on the remote from this change; a drop during a real write, which only the tests make.

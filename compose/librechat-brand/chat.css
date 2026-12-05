@@ -1,0 +1,206 @@
+/* The chat in our look (vertical 3, step 9). LibreChat's own stylesheet stays as it is. This one is linked
+   after it and sets LibreChat's variables from brand/tokens.css. No colour is written here: every one is a
+   brand token or a mix of two (brand-ui, rule 1). brand/ is vertical 5's: ask there for a colour that is
+   missing.
+
+   What LibreChat v0.8.7 lets a stylesheet set:
+   1. A gray scale on :root.
+   2. Its theme variables (--surface-*, --text-*, --border-*), on html for light and on .dark for dark.
+   3. A second set from its component library, read as hsl(var(--name)).
+   What it does not: utility classes with a gray or a green compiled in. Those a person meets in the demo
+   are overridden at the end of this file. */
+
+/* Our steps between the tokens, from the page up to the text. */
+:root {
+  --chat-page: var(--brand-bg);
+  --chat-panel: var(--brand-surface);
+  --chat-raised: color-mix(in srgb, var(--brand-surface), var(--brand-border));
+  --chat-line: var(--brand-border);
+  --chat-hover: color-mix(in srgb, var(--brand-border) 75%, var(--brand-muted));
+  --chat-active: color-mix(in srgb, var(--brand-border), var(--brand-muted));
+  --chat-quiet: var(--brand-muted);
+  --chat-soft: color-mix(in srgb, var(--brand-text) 65%, var(--brand-muted));
+  --chat-ink: var(--brand-text);
+  --chat-accent-pressed: color-mix(in srgb, var(--brand-accent) 80%, var(--brand-bg));
+  --chat-bad-pressed: color-mix(in srgb, var(--brand-bad) 80%, var(--brand-bg));
+
+  /* 1. LibreChat's gray scale, from its darkest step to its lightest. */
+  --gray-900: var(--chat-page);
+  --gray-850: var(--chat-panel);
+  --gray-800: var(--chat-raised);
+  --gray-700: var(--chat-line);
+  --gray-600: var(--chat-hover);
+  --gray-500: var(--chat-active);
+  --gray-400: var(--chat-quiet);
+  --gray-300: var(--chat-soft);
+  --gray-200: var(--chat-soft);
+  --gray-100: var(--chat-ink);
+  --gray-50: var(--chat-ink);
+}
+
+/* 2 and 3. The same values for the light theme (html) and the dark one (.dark): there is one look. */
+html,
+html.dark {
+  --presentation: var(--chat-page);
+  --surface-primary: var(--chat-page);
+  --surface-primary-alt: var(--chat-panel);
+  --surface-primary-contrast: var(--chat-panel);
+  --surface-secondary: var(--chat-raised);
+  --surface-secondary-alt: var(--chat-raised);
+  --surface-tertiary: var(--chat-line);
+  --surface-tertiary-alt: var(--chat-line);
+  --surface-hover: var(--chat-hover);
+  --surface-hover-alt: var(--chat-hover);
+  --surface-active: var(--chat-active);
+  --surface-active-alt: var(--chat-line);
+  --surface-dialog: var(--chat-panel);
+  --surface-chat: var(--chat-panel);
+  --surface-submit: var(--brand-accent);
+  --surface-submit-hover: var(--chat-accent-pressed);
+  --surface-destructive: var(--brand-bad);
+  --surface-destructive-hover: var(--chat-bad-pressed);
+  --header-primary: var(--chat-line);
+  --header-hover: var(--chat-hover);
+  --header-button-hover: var(--chat-line);
+  --text-primary: var(--chat-ink);
+  --text-secondary: var(--chat-soft);
+  --text-secondary-alt: var(--chat-quiet);
+  --text-tertiary: var(--chat-quiet);
+  --text-warning: var(--brand-warn);
+  --text-destructive: var(--brand-bad);
+  --border-light: var(--chat-line);
+  --border-medium: var(--chat-hover);
+  --border-medium-alt: var(--chat-hover);
+  --border-heavy: var(--chat-active);
+  --border-xheavy: var(--chat-quiet);
+  --border-destructive: var(--brand-bad);
+  --ring-primary: var(--brand-accent);
+  --radius: var(--brand-radius);
+
+  /* LibreChat writes hsl(var(--name)) around these. "from <colour> h s l" makes that a colour taken from
+     ours, so no number is written here either. */
+  --background: from var(--chat-page) h s l;
+  --foreground: from var(--chat-ink) h s l;
+  --card: from var(--chat-panel) h s l;
+  --card-foreground: from var(--chat-ink) h s l;
+  --primary: from var(--brand-accent) h s l;
+  --primary-foreground: from var(--brand-bg) h s l;
+  --secondary: from var(--chat-line) h s l;
+  --secondary-foreground: from var(--chat-ink) h s l;
+  --muted: from var(--chat-line) h s l;
+  --muted-foreground: from var(--chat-quiet) h s l;
+  --accent: from var(--chat-line) h s l;
+  --accent-foreground: from var(--chat-ink) h s l;
+  --destructive: from var(--brand-bad) h s l;
+  --destructive-foreground: from var(--chat-ink) h s l;
+  --border: from var(--chat-line) h s l;
+  --input: from var(--chat-line) h s l;
+  --ring: from var(--brand-accent) h s l;
+  --switch-unchecked: from var(--chat-active) h s l;
+}
+
+/* The brand's family, from brand/fonts.css, and figures that line up in a column. */
+html,
+body {
+  font-family: var(--brand-font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line above the message box of a new chat is the page's one title: in 800, as in brand/preview.html. */
+p.split-parent {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* Corners. --radius above reaches the components that read it; these classes have their own size compiled
+   in. Round things (rounded-full: avatars, the send button) stay round. */
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl,
+.rounded-t-3xl,
+.sm\:rounded-3xl {
+  border-radius: var(--brand-radius);
+}
+
+/* The text of a message: the variables of LibreChat's typography plugin. Links take the accent. */
+html .prose,
+html.dark .prose {
+  --tw-prose-body: var(--chat-ink);
+  --tw-prose-headings: var(--chat-ink);
+  --tw-prose-lead: var(--chat-soft);
+  --tw-prose-links: var(--brand-accent);
+  --tw-prose-bold: var(--chat-ink);
+  --tw-prose-counters: var(--chat-quiet);
+  --tw-prose-bullets: var(--chat-quiet);
+  --tw-prose-hr: var(--chat-line);
+  --tw-prose-quotes: var(--chat-ink);
+  --tw-prose-quote-borders: var(--chat-line);
+  --tw-prose-captions: var(--chat-quiet);
+  --tw-prose-code: var(--chat-ink);
+  --tw-prose-pre-code: var(--chat-ink);
+  --tw-prose-pre-bg: var(--chat-panel);
+  --tw-prose-th-borders: var(--chat-hover);
+  --tw-prose-td-borders: var(--chat-line);
+}
+
+/* What no variable reaches: classes with white, black or a gray compiled in. This is the list met on the
+   demo's screens (a new chat, an answer with a table and a tool call, the menus), found by reading every
+   computed colour on the page. A screen outside the demo may still show a stock gray. */
+.text-white,
+.dark .dark\:text-white,
+.dark .dark\:text-gray-100,
+.dark .dark\:text-gray-20,
+html.dark code.hljs,
+html.dark code[class*="language-"],
+html.dark pre[class*="language-"] {
+  color: var(--chat-ink);
+}
+
+.text-black,
+.dark .dark\:text-black {
+  color: var(--brand-bg);
+}
+
+.dark .dark\:placeholder-white\/60::placeholder {
+  color: var(--chat-quiet);
+}
+
+.dark .dark\:focus-visible\:ring-white:focus-visible {
+  --tw-ring-color: var(--brand-text);
+}
+
+/* The mark beside the open chat in the list, and the send button: the accent, with the page's colour on it,
+   as the Approve button in brand/preview.html. */
+.dark .dark\:before\:bg-white::before {
+  background-color: var(--brand-accent);
+}
+
+#send-button {
+  background-color: var(--brand-accent);
+  color: var(--brand-bg);
+}
+
+/* The button that scrolls to the newest message. */
+html.dark .premium-scroll-button {
+  background-color: var(--chat-raised);
+  border-color: var(--chat-line);
+  color: var(--chat-ink);
+}
+
+/* The veil behind a dialog, and the marks of the MCP panel: idle, waiting, delete. */
+.bg-black {
+  background-color: var(--brand-bg);
+}
+
+.bg-gray-400 {
+  background-color: var(--chat-quiet);
+}
+
+.bg-amber-500 {
+  background-color: var(--brand-warn);
+}
+
+.text-red-500,
+.hover\:text-red-600:hover {
+  color: var(--brand-bad);
+}

@@ -5,6 +5,8 @@
 #    interfaces. Every published port must be loopback only (HANDOFF.md,
 #    section 6).
 # 2. LibreChat reads config/librechat.yaml and gets the Mistral key (M6).
+# 3. The chat's title and footer are ours (vertical 3, step 8).
+# 4. The chat's look is ours: LibreChat runs from an image built here (vertical 3, step 9).
 services:
   langfuse-web:
     ports: !override
@@ -14,6 +16,13 @@ services:
       - "127.0.0.1:9090:9000"
       - "127.0.0.1:9091:9001"
   librechat:
+    # The stack's image with brand/ and one stylesheet added: compose/librechat-brand/. The context is the
+    # repository root, two folders up from the stack's directory, where Compose runs. The name is our own,
+    # so that a build never takes the tag librechat:latest. Take these two keys out for the stock chat.
+    image: librechat-brand:local
+    build:
+      context: ../..
+      dockerfile: compose/librechat-brand/Dockerfile
     ports: !override
       - "127.0.0.1:${LIBRECHAT_PORT:-3080}:${LIBRECHAT_PORT:-3080}"
     # CONFIG_PATH points LibreChat at our config, at a mount path of its own
@@ -21,9 +30,13 @@ services:
     # stays mounted and unused.
     # MISTRAL_API_KEY has no value here on purpose: Compose passes the one in
     # the shell that runs scripts/up.sh, so the key is written to no file.
+    # APP_TITLE is a placeholder and says so: the product has no name yet. The footer replaces LibreChat's
+    # own line under the message box.
     environment:
       - CONFIG_PATH=/app/librechat.hack.yaml
       - MISTRAL_API_KEY
+      - "APP_TITLE=Battery planner (working title)"
+      - "CUSTOM_FOOTER=The model proposes, a person approves. Dry runs only."
     volumes:
       # Relative to the stack's directory, where Compose runs.
       - type: bind

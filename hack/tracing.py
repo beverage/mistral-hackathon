@@ -71,10 +71,13 @@ def record_decision(proposal: dict) -> None:
     langfuse.flush()
 
 
-def record_score(trace_id: str, name: str, value: float | str, comment: str = "") -> None:
-    """Add a score to a trace afterwards, for example how the decision turned out."""
+def record_score(trace_id: str, name: str, value: float | str, comment: str = "", score_id: str | None = None) -> None:
+    """Add a score to a trace afterwards, for example how the decision turned out.
+
+    With a `score_id`, sending the same score again overwrites it: hack.score gives realised_eur one."""
     langfuse = get_client()
-    langfuse.create_score(trace_id=trace_id, name=name, value=value, comment=comment or None)
+    langfuse.create_score(trace_id=trace_id, name=name, value=value, comment=comment or None,
+                          **({"score_id": score_id} if score_id else {}))
     langfuse.flush()
 
 

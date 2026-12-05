@@ -1013,3 +1013,21 @@ Vertical 3, after its steps 3 to 5. The remote is ClickHouse Cloud: three replic
 - One agent run on the remote with the checker: 9 to 11 s and 1 to 2 cents. The note on a flagged proposal
   takes about 2,100 output tokens and up to 15 s; on a sound one, about 700 and 5 s.
 - Not run: an approval on the remote from this change; a drop during a real write, which only the tests make.
+
+## One kept connection to ClickHouse (Saturday 5 December 2026, 14:45 to 14:56)
+
+`hack/clickhouse.py` opened a connection for every statement. It now keeps one open, for each thread its own.
+All on the laptop, at the venue, against the remote ClickHouse unless it says local.
+
+- **The test run on the remote: 147 s and 121 s before, 57 s and 57 s with the kept connection, 49 s and 48 s
+  with `async_insert=0` on writes as well.** Two runs each, within fifteen minutes. Earlier runs of the old code
+  took between 100 and 196 s, so one pair says little and two say a halving.
+- A statement on the kept connection: `SELECT 1` takes 0.04 s. A one-row insert takes 0.15 s with the server's
+  default (`async_insert=1`, which waits for the server to flush) and 0.10 s with `async_insert=0`.
+- A write sent twice with one token still lands once on the remote with `async_insert=0`, for an insert with
+  data and for an insert from a select. The local server keeps both, as before.
+- The local test run is the same with and without: 17 s each way at the time, 6 to 7 s a few minutes later.
+- The slowest test left on the remote is `test_steps_for_stores_once`, 10 to 15 s: it stores 96 rows in 96
+  statements (`hack/price_forecast.py`, vertical 1's). Was 21 s.
+- Not run: a server that closes the kept connection by itself between two statements. The tests close it from
+  this end; the idle limit of 5 s is under both servers' 10 s and 30 s.

@@ -9,13 +9,15 @@ approves or rejects it, and an approved action is recorded as a dry run. Nothing
 flowchart TB
     chatter(["A person in the chat"])
     decider(["A person in a terminal"])
+    librechat["LibreChat, port 3080<br>Agentic Data Stack, in Docker"]
+    mistral{{"Mistral Large 4<br>the one outside service"}}
 
     subgraph ours["Our code, hack/, runs on the laptop"]
         agent["hack.agent<br>one agent run"]
         server["hack.server<br>MCP server, port 8765"]
         tools["hack.tools<br>get_forecast, propose_action, get_proposal"]
-        store["hack.store<br>proposals and the gate"]
         decide["hack.decide<br>approve or reject"]
+        store["hack.store<br>proposals and the gate"]
     end
 
     subgraph forecast["Forecast stack, in Docker"]
@@ -23,29 +25,21 @@ flowchart TB
         timestral["Timestral model service, port 8091"]
     end
 
-    subgraph stack["Agentic Data Stack, in Docker"]
-        librechat["LibreChat, port 3080"]
-        langfuse["Langfuse, port 3000"]
-    end
-
-    mistral{{"Mistral Large 4<br>the one outside service"}}
+    langfuse["Langfuse, port 3000<br>Agentic Data Stack, in Docker"]
 
     chatter --> librechat
-    librechat -->|"asks"| mistral
     librechat -->|"MCP"| server
+    librechat -->|"asks"| mistral
     agent -->|"asks"| mistral
-    agent --> tools
     server --> tools
-    tools -->|"sql/forecast.sql"| clickhouse
-    clickhouse -->|"aiForecast"| timestral
-    tools --> store
+    agent --> tools
     decider --> decide
+    tools --> store
     decide --> store
+    tools -->|"sql/forecast.sql"| clickhouse
     store --> clickhouse
-    agent -.->|"trace"| langfuse
-    server -.->|"trace"| langfuse
-    librechat -.->|"trace"| langfuse
-    decide -.->|"score"| langfuse
+    clickhouse -->|"aiForecast"| timestral
+    ours -.->|"traces, and the decision as a score"| langfuse
 ```
 
 ## One pass through the loop

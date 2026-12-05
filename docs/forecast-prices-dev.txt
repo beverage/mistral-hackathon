@@ -1,0 +1,8 @@
+0 forecasts made in 44 s, 60 were already stored. Each: 4096 quarter-hours of history, one delivery day ahead. Model: timestral-209m-local.
+
+PRICE_DE_LU, delivery days 2026-08-17 to 2026-10-15: 60 days, 5760 quarter-hours. EUR/MWh.
+  mean absolute error   Timestral median    29.40   same quarter-hour yesterday    43.09   a week before    53.56
+  pinball (0.1/0.5/0.9) Timestral            9.31   same quarter-hour yesterday    21.54   a week before    26.78
+  inside q10-q90 69.0% (80% expected), inside q01-q99 97.0% (98% expected)
+  Timestral minus same quarter-hour yesterday: -13.68, 90% interval [-17.79, -9.63]: beats
+  Timestral minus a week before: -24.15, 90% interval [-32.17, -16.13]: beats

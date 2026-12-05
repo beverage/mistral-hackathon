@@ -919,3 +919,25 @@ A first look at the Texas idea on development years, `hack/coldsnap.py`. Its res
 - **An alias with a column's name hid the column in WHERE**, as in M3. The weighted temperature came out empty.
 - Not run: the eight zones, about 15 minutes. The model service takes one call at a time, so the run would
   hold it for that long.
+
+## The price forecast's error on ClickHouse Cloud (Saturday 5 December 2026, 12:40 to 13:25)
+
+Vertical 1, step 4. The table is in `docs/forecast-prices-dev.txt`: 60 development days, 17 August to
+15 October 2026, `PRICE_DE_LU`. Timestral's median beats both baselines (MAE 29.4 EUR/MWh against 43.1 for the
+same quarter-hour yesterday and 53.6 for a week before). Its q10-q90 band holds 69% of the prices, not 80%.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `scripts/load_prices.py` to Cloud, both zones | 1.5 s each | 36,480 rows each, up to 15 October 21:45 UTC, no gap |
+| `price_forecast --load-local`, 337 days of local forecasts | 2 min 53 s | one insert per day over the network |
+| `price_forecast --days 60`, every forecast stored | 44 to 53 s | no model call; about 0.8 s a day in round trips to Cloud |
+
+- **The Cloud service has no `aiForecast`.** Only `default`, `system` and `information_schema`, and none of the
+  forecast functions. So the forecasts are Sami's, made on this laptop by `scripts/local_timestral.py` (same
+  weights, same 4,096 quarter-hours of history, not the same code path) and stored with
+  `model = 'timestral-209m-local'`. The table prints the model it read.
+- **Port 8443 is blocked on the venue's network**, even to a public test host. Cloud answers on 443:
+  `CLICKHOUSE_URL` has no port.
+- **`scripts/load_prices.py` sent no credentials**, so it failed on Cloud. It now sends the same two headers as
+  `hack/clickhouse.py`.
+- Not run: the full development year from 13 November 2025, and France.

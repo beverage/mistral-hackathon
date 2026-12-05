@@ -11,6 +11,7 @@ The forecasts are kept in `hack`, whatever HACK_DB says: they are shared data th
 read, not a run's own proposals. The tests point DATABASE at their scratch database.
 """
 import argparse
+import json
 import sys
 import time
 from collections import defaultdict
@@ -18,7 +19,6 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from hack.backtest import SEED, interval, pinball, verdict
 from hack.clickhouse import rows, run
 from hack.forecast import MODEL
 
@@ -107,6 +107,8 @@ def quarter_hour_rows(series: str, first: date, last: date, arm: str = "prices_o
 def score(series: str, found: list[dict]) -> dict:
     """The error table of PREREG-PRICES.md section 5 for one series: means over every quarter-hour, in EUR/MWh,
     and for each baseline Timestral's difference in mean absolute error with its 90% block-bootstrap interval."""
+    from hack.backtest import SEED, interval, pinball, verdict  # here, not at the top: hack.tools imports this module
+
     by_day = defaultdict(list)
     for r in found:
         price = r["price"]
@@ -154,13 +156,44 @@ def show(line: dict, first: date, last: date) -> str:
     return "\n".join(text)
 
 
+def load_local(folder: Path, series: str = "PRICE_DE_LU", model: str = "timestral-209m-local") -> int:
+    """Store forecasts made outside ClickHouse (scripts/local_timestral.py: one <day>.json per delivery day,
+    [{"step", "ts", "median", "q10", "q90", "q01", "q99"}]) as arm prices_only, for a ClickHouse without
+    aiForecast. Days already stored are skipped. Returns the number of days stored."""
+    for statement in (SQL / "forecast_steps.sql").read_text().split(";"):
+        if statement.strip():
+            _sql(statement)
+    stored = 0
+    for path in sorted(folder.glob("*.json")):
+        day = date.fromisoformat(path.stem)
+        if day > LAST_DEVELOPMENT_DAY:
+            raise SystemExit(f"{path}: {day} is held back")
+        if _stored(day, series, "prices_only"):
+            continue
+        asof, steps = asof_for(day), json.loads(path.read_text())
+        if [s["step"] for s in steps] != list(range(1, quarter_hours(day) + 1)) or any(
+                datetime.fromisoformat(s["ts"]) != asof + timedelta(seconds=STEP_S * s["step"]) for s in steps):
+            raise SystemExit(f"{path}: steps do not match the {quarter_hours(day)} quarter-hours of {day}")
+        rows = [{"arm": "prices_only", "series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "model": model,
+                 **{k: s[k] for k in ("step", "ts", "median", "q10", "q90", "q01", "q99")}} for s in steps]
+        run("INSERT INTO {db:Identifier}.forecast_steps FORMAT JSONEachRow", {"db": DATABASE},
+            data="\n".join(json.dumps(r) for r in rows).encode(), timeout_s=60)
+        stored += 1
+    return stored
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Make, store and score day-ahead price forecasts.")
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--day", type=date.fromisoformat, help="one delivery day, Europe/Berlin: print its steps")
     which.add_argument("--days", type=int, help="the last N development days: make what is missing, then score")
+    which.add_argument("--load-local", type=Path, metavar="DIR",
+                       help="store the <day>.json forecasts of scripts/local_timestral.py, for a ClickHouse without aiForecast")
     parser.add_argument("--series", default="PRICE_DE_LU")
     args = parser.parse_args()
+    if args.load_local:
+        print(f"{load_local(args.load_local, args.series)} days stored from {args.load_local}")
+        return 0
     if args.day:
         if args.day > LAST_DEVELOPMENT_DAY:
             parser.error(f"{args.day} is held back: development days end on {LAST_DEVELOPMENT_DAY}")
@@ -182,9 +215,14 @@ def main() -> int:
         if n % 10 == 9:
             print(f"  {n + 1} of {args.days} days, {time.monotonic() - started:.0f} s", file=sys.stderr)
     seconds = time.monotonic() - started
+    models = run("SELECT arrayStringConcat(groupUniqArray(model), ', ') FROM {db:Identifier}.forecast_steps "
+                 "WHERE arm = 'prices_only' AND series = {series:String} AND asof BETWEEN {a:DateTime('UTC')} "
+                 "AND {b:DateTime('UTC')}", {"db": DATABASE, "series": args.series,
+                                              "a": f"{asof_for(first):%Y-%m-%d %H:%M:%S}",
+                                              "b": f"{asof_for(last):%Y-%m-%d %H:%M:%S}"}).strip()
     print(f"{made} forecasts made in {seconds:.0f} s"
           + (f" ({seconds / made:.1f} s each)" if made else "") + f", {args.days - made} were already stored. "
-          f"Each: {CONTEXT} quarter-hours of history, one delivery day ahead, {MODEL}.\n")
+          f"Each: {CONTEXT} quarter-hours of history, one delivery day ahead. Model: {models}.\n")
     print(show(score(args.series, quarter_hour_rows(args.series, first, last)), first, last))
     return 0
 

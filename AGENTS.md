@@ -61,6 +61,8 @@ touches someone else's. Timings and surprises go in `docs/timings.md`.
 
 The work is split in five (Alex, 5 Dec, 11:47; owners named at 12:08). Each vertical has one owner and its own
 files, so two sessions never write the same file. Your person tells you which vertical you are in.
+`docs/spec/verticals/` has one kick-off page per vertical, and the signatures the verticals share: read yours
+before you start.
 
 | Vertical | Owner | Owns | First deliverable |
 | --- | --- | --- | --- |

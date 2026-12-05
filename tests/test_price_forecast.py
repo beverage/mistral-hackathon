@@ -115,3 +115,21 @@ def test_against_arm_compares_on_the_quarter_hours_both_have():
     assert a["difference"] == pytest.approx(-2.0)
     assert a["low"] == pytest.approx(-2.0) and a["high"] == pytest.approx(-2.0)
     assert a["verdict"] == "beats"
+
+
+def test_held_back_days_wait_for_prereg_prices(monkeypatch, tmp_path):
+    """A forecast for a day after 15 October is refused while PREREG-PRICES.md is a draft, and let through once
+    it is in force."""
+    prereg = tmp_path / "PREREG-PRICES.md"
+    monkeypatch.setattr(price_forecast, "PREREG_PRICES", prereg)
+    assert not price_forecast.held_back_open()  # no file
+    prereg.write_text("# Pre-registration\n\nStatus: draft\n")
+    assert not price_forecast.held_back_open()
+    folder = tmp_path / "forecasts"
+    folder.mkdir()
+    (folder / "2026-10-16.json").write_text("[]")
+    monkeypatch.setattr(price_forecast, "_sql", lambda *a, **k: "")
+    with pytest.raises(SystemExit, match="held back"):
+        price_forecast.load_local(folder)
+    prereg.write_text("# Pre-registration\n\nStatus: in force\n")
+    assert price_forecast.held_back_open()

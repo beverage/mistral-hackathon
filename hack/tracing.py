@@ -11,7 +11,7 @@ LANGFUSE_TRACING_ENABLED=false to send nothing; the tests do.
 """
 import functools
 import inspect
-from datetime import datetime
+from datetime import date, datetime
 
 from langfuse import get_client
 
@@ -26,7 +26,8 @@ def tool(function):
     def traced(*args, **kwargs):
         given = inspect.signature(function).bind(*args, **kwargs).arguments
         # Times are written out as text: Langfuse would label a datetime without a zone as local time, and ours are UTC.
-        given = {k: f"{v:%Y-%m-%d %H:%M:%S}" if isinstance(v, datetime) else v for k, v in given.items()}
+        given = {k: f"{v:%Y-%m-%d %H:%M:%S}" if isinstance(v, datetime) else f"{v:%Y-%m-%d}" if isinstance(v, date)
+                 else v for k, v in given.items()}
         with get_client().start_as_current_observation(
                 name=function.__name__, as_type="tool", input=given) as observation:
             output = function(*args, **kwargs)

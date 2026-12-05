@@ -1,13 +1,15 @@
 """The smallest agent loop: Mistral Large 4 reads a forecast and proposes one action.
 
-    uv run python -m hack.agent
+    uv run python -m hack.agent --day 2026-10-15
     uv run python -m hack.agent --runs 5 --effort low
 
-The model has two of the tools in hack/tools.py. get_forecast returns
-Timestral's forecast for the series and the time this run was started with;
-the model can change neither, so it cannot look past `asof`. propose_action
-stores one action id from config/actions.toml, a reason and the figures it
-relied on, as a pending proposal. A person then decides: `python -m hack.decide`.
+The model has two of the tools in hack/tools.py. get_forecast returns what each
+action of the battery's list is forecast to earn on the delivery day this run
+was started with, from Timestral's price forecast; the model can change neither
+the series nor the day, so it sees no price after the evening before.
+propose_action stores one action id from config/battery.toml, a reason and the
+figures it relied on, as a pending proposal. A person then decides:
+`python -m hack.decide`.
 
 Each run is one Langfuse trace with two roles under it. The proposer has the
 tools: a generation per Mistral call, an observation per tool call, and inside
@@ -18,7 +20,7 @@ the score critic_verdict on the trace, and beside the proposal in hack.decide.
 It decides nothing. Every generation carries its cost (config/prices.toml), so
 the trace has the cost of the run. The proposal row keeps the trace id.
 
-The backtest runs the proposer alone, as PREREG.md measured it.
+A backtest runs the proposer alone.
 
 Needs MISTRAL_API_KEY in the environment or in .env.
 """
@@ -29,14 +31,13 @@ import statistics
 import sys
 import time
 import tomllib
-from datetime import datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 from langfuse import get_client, propagate_attributes
 from mistralai.client import Mistral
 
 from hack import catalogue, costs, store, tools, tracing
-from hack.forecast import QUANTILES, last_reading
 
 # Pinned. mistral-large-latest is an alias and will move to the next model.
 MODEL = "mistral-large-4"
@@ -57,7 +58,7 @@ Actions you may propose. Choose exactly one id:
 {actions}
 
 How to work:
-1. Call get_forecast once to see the quantile forecast.
+1. Call get_forecast once to see what each action is forecast to earn on the delivery day.
 2. Call propose_action with the forecast_id, one action id, a short reason, and the figures you relied on.
 
 Quote figures exactly as get_forecast returned them. Never invent a figure.
@@ -80,21 +81,12 @@ def tool_definitions() -> list[dict]:
             "function": {
                 "name": "get_forecast",
                 "description": (
-                    "Quantile forecast of the series from now on, one row every "
-                    f"{tools.EVERY_HOURS} hours: median, q10, q90, q01, q99. Times are UTC."
+                    "What each action is forecast to earn on the delivery day, in euros, from the quantile "
+                    "forecast of the day-ahead price: the median case, a low case (charging at the 90% quantile "
+                    "and selling at the 10% quantile) and a high case (the other way round). Also the cheapest "
+                    "and the dearest hours of the median forecast. Takes no arguments."
                 ),
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "horizon_hours": {
-                            "type": "integer",
-                            "minimum": tools.EVERY_HOURS,
-                            "maximum": tools.MAX_HORIZON_HOURS,
-                            "description": "How far ahead to forecast, in hours.",
-                        }
-                    },
-                    "required": ["horizon_hours"],
-                },
+                "parameters": {"type": "object", "properties": {}},
             },
         },
         {
@@ -111,19 +103,15 @@ def tool_definitions() -> list[dict]:
                         "forecast_figures": {
                             "type": "array",
                             "minItems": 1,
-                            "description": "The figures the proposal rests on, copied from get_forecast.",
+                            "description": "The euro figures the proposal rests on, copied from get_forecast.",
                             "items": {
                                 "type": "object",
                                 "properties": {
-                                    "ts": {"type": "string", "description": "Row time, as returned."},
-                                    "quantile": {
-                                        "type": "string",
-                                        "enum": [*QUANTILES, "observed"],
-                                        "description": "Use observed for the last reading.",
-                                    },
-                                    "value": {"type": "number"},
+                                    "action_id": {"type": "string", "enum": list(catalogue.actions())},
+                                    "case": {"type": "string", "enum": list(tools.CASES)},
+                                    "value": {"type": "number", "description": "Euros, as returned."},
                                 },
-                                "required": ["ts", "quantile", "value"],
+                                "required": ["action_id", "case", "value"],
                             },
                         },
                     },
@@ -134,16 +122,16 @@ def tool_definitions() -> list[dict]:
     ]
 
 
-def run_agent(client: Mistral, series: str, asof: datetime, effort: str | None = None,
+def run_agent(client: Mistral, series: str, day: date, effort: str | None = None,
               tags: tuple[str, ...] = (), critic: bool = False) -> dict:
-    """One agent run, as one Langfuse trace. Returns what loop() returns, plus the trace id,
-    the critic's review (None without one) and what the run's model calls cost in dollars."""
+    """One agent run for the delivery day `day`, as one Langfuse trace. Returns what loop() returns, plus the
+    trace id, the critic's review (None without one) and what the run's model calls cost in dollars."""
     with propagate_attributes(trace_name="agent-run", tags=list(tags)), \
          get_client().start_as_current_observation(
              name="agent-run", as_type="agent",
-             input={"series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "effort": effort or "default"}) as root:
+             input={"series": series, "day": f"{day:%Y-%m-%d}", "effort": effort or "default"}) as root:
         with get_client().start_as_current_observation(name="proposer", as_type="agent") as proposer:
-            result = loop(client, series, asof, effort)
+            result = loop(client, series, day, effort)
             proposer.update(output={"proposal_id": result["proposal_id"], "error": result["error"]})
         result["trace_id"] = tracing.current_trace_id()
         result["review"] = review(client, result["proposal_id"]) if critic and result["proposal_id"] else None
@@ -209,7 +197,7 @@ def review(client: Mistral, proposal_id: str) -> dict:
     messages = [
         {"role": "system", "content": CRITIC_PROMPT.format(task=task, actions=actions)},
         {"role": "user", "content": json.dumps({
-            "forecast_shown": shown,
+            "forecast_shown": {key: value for key, value in shown.items() if key != "steps"},
             "proposal": {k: proposal[k] for k in ("series", "asof", "action_id", "reason", "figures")}},
             default=str)},
     ]
@@ -247,22 +235,17 @@ def plain(message) -> dict:
     return message if isinstance(message, dict) else message.model_dump(exclude_none=True)
 
 
-def loop(client: Mistral, series: str, asof: datetime, effort: str | None) -> dict:
+def loop(client: Mistral, series: str, day: date, effort: str | None) -> dict:
     """The conversation. Returns the id of the pending proposal (or an error), with what each step took.
 
     `failed_call` is set when a request to Mistral failed, as against the
     model failing to produce a valid proposal: the first can be run again.
     """
-    latest = last_reading(series, asof)
     messages = [
         {"role": "system", "content": system_prompt()},
-        {
-            "role": "user",
-            "content": f"Series {series}. It is {asof:%Y-%m-%d %H:%M} UTC. "
-            f"The last reading is {latest['value']:g} at {latest['ts']} UTC. What do you propose?",
-        },
+        {"role": "user", "content": f"Series {series}. The delivery day is {day:%A %d %B %Y}. What do you propose?"},
     ]
-    result = {"series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "model": MODEL, "effort": effort or "default",
+    result = {"series": series, "day": f"{day:%Y-%m-%d}", "model": MODEL, "effort": effort or "default",
               "proposal_id": None, "proposal": None, "error": None, "failed_call": False, "invalid": [],
               "calls": [], "forecast_s": 0.0}
     started = time.monotonic()
@@ -307,7 +290,7 @@ def loop(client: Mistral, series: str, asof: datetime, effort: str | None) -> di
 
         if tool_call.function.name == "get_forecast":
             forecast_started = time.monotonic()
-            output = tools.get_forecast(series, args.get("horizon_hours"), asof)
+            output = tools.get_forecast(series, day)
             result["forecast_s"] += round(time.monotonic() - forecast_started, 2)
         elif tool_call.function.name == "propose_action":
             output = tools.propose_action(args.get("forecast_id"), args.get("action_id"), args.get("reason"),
@@ -330,8 +313,9 @@ def loop(client: Mistral, series: str, asof: datetime, effort: str | None) -> di
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the agent loop and print proposals and timings.")
-    parser.add_argument("--series", default="KAUB_W")
-    parser.add_argument("--asof", default="2026-10-08 03:00:00", help="UTC; each further run goes back one day")
+    parser.add_argument("--series", default="PRICE_DE_LU")
+    parser.add_argument("--day", type=date.fromisoformat, default=date(2026, 10, 15), metavar="YYYY-MM-DD",
+                        help="the delivery day, Europe/Berlin; each further run goes back one day")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--effort", choices=EFFORTS, help="reasoning effort; omitted means the model's default")
     parser.add_argument("--tag", action="append", default=[], help="a tag for the Langfuse trace; may be repeated")
@@ -342,12 +326,11 @@ def main() -> int:
         print("ERROR: MISTRAL_API_KEY is not set.", file=sys.stderr)
         return 2
     client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
-    asof = datetime.fromisoformat(args.asof)
     store.init()
 
     results = []
     for run in range(args.runs):
-        result = run_agent(client, args.series, asof - timedelta(days=run), args.effort, tuple(args.tag),
+        result = run_agent(client, args.series, args.day - timedelta(days=run), args.effort, tuple(args.tag),
                            critic=not args.no_critic)
         results.append(result)
         print(json.dumps(result, indent=2))

@@ -56,6 +56,32 @@ backtest goes in a file of its own, under a pre-registration of its own.
 (its README has the format). Not every choice: details go in the code. Check the titles there when your work
 touches someone else's. Timings and surprises go in `docs/timings.md`.
 
+## Five verticals
+
+The work is split in five (Alex, 5 Dec, 11:47). Each vertical has one owner and its own files, so two sessions
+never write the same file. Your person tells you which vertical you are in.
+
+| Vertical | Owner | Owns | First deliverable, by 13:00 |
+| --- | --- | --- | --- |
+| 1. Data and forecast | not named yet | The price, generation and weather series: new pull and load scripts in `scripts/`. Rolling forecasts made before the noon auction and stored per step, and their error against "same quarter-hour yesterday": the forecast SQL in `sql/` and a driver of its own in `hack/` | Prices loaded with gap counts; a first stored forecast on `PRICE_FR` |
+| 2. Product and evaluation | not named yet | The battery, its fixed charge and discharge windows and their euro value: `config/battery.toml`, `hack/battery.py`. The prices backtest, in a file of its own: naive, agent and perfect foresight, with the misses. The draft of its pre-registration, which Alex puts in force | Naive and perfect-foresight euros on development prices |
+| 3. Loop and agents | Alex | Planner and risk checker on the battery actions, the gate, traces, scores and cost per run: `hack/agent.py`, `hack/tools.py`, `hack/catalogue.py`, `hack/store.py`, `hack/tracing.py`, `hack/server.py`, `sql/proposals.sql`. Merging, and the contracts below | One traced run that proposes a window from a mock forecast |
+| 4. Screen | not named yet | A page to approve or reject, with the uncertainty band beside the proposal: a new `hack/console.py`. It calls `store.decide` and `store.execute` as `hack/decide.py` does, on a loopback port of its own, and is not a tool on the MCP server | The page showing a made-up pending proposal |
+| 5. Pitch and submission | not named yet | Registration, `README.md`, the demo script, the video and the slide of misses; the Langfuse link and the repo access the judges need; published sources for the battery's assumed figures | Team registered by 12:30; an outline of the pitch |
+
+**Owners:** Alex has 3. The others are not named yet; Alex writes them in the table.
+
+**Contracts between the verticals**, kept by vertical 3:
+
+- **Series:** `PRICE_FR` and `PRICE_DE_LU` in `hack.points`, one reading every 15 minutes, UTC.
+- **Forecast rows:** one row per series and step, with the median, q10, q90, q01, q99 and the model. Not settled:
+  pull requests 4 and 6 each add such a table (`forecast_steps`, `series_forecasts`), and one is to be chosen.
+- **Actions:** `[[action]]` entries in `config/battery.toml`, one id each, as in `config/actions.toml`. The gate
+  takes one action id from the list; the battery optimiser gives the ceiling the agent is measured against.
+
+**Already here, not to be built again:** the quantile forecast from SQL and its cache, the `proposals`,
+`decisions` and `action_log` tables, traces and scores. A critic agent and cost per run are in pull request 6.
+
 ## What a worktree shares
 
 Every worktree on one laptop uses the same two Docker stacks, the same ClickHouse and Langfuse, and the primary

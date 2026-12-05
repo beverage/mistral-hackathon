@@ -1,4 +1,4 @@
-# Vertical 2: product and evaluation (Samien)
+# Vertical 2: product and evaluation (Sami)
 
 **Goal.** One table of euros: what the battery would have earned under four policies (naive, forecast only, agent,
 perfect hindsight), with the days the agent got wrong listed by date.

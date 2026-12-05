@@ -6,7 +6,7 @@ is done, so that an owner's agent can start without asking. One page each, same 
 | Page | Owner | First deliverable |
 | --- | --- | --- |
 | `1-data-and-forecast.md` | Quentin | A stored forecast on `PRICE_DE_LU`, with its error on development days |
-| `2-product-and-evaluation.md` | Samien | Naive and perfect-hindsight euros on German development prices |
+| `2-product-and-evaluation.md` | Sami | Naive and perfect-hindsight euros on German development prices |
 | `3-loop-and-agents.md` | Alex | One traced run that proposes an action on German prices, with the checker's flag |
 | `4-screen.md` | Ziad | The console showing a made-up pending proposal |
 | `5-pitch-and-submission.md` | Vasiliki | Team registered; an outline of the pitch |

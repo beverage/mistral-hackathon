@@ -71,8 +71,7 @@ def test_error_table_on_made_up_prices(monkeypatch):
         ts += timedelta(seconds=900)
         points.append({"series": "PRICE_TEST", "ts": f"{ts:%Y-%m-%d %H:%M:%S}", "value": local_day(ts)})
     clickhouse.run(f"INSERT INTO {db}.points FORMAT JSONEachRow",
-                   data="
-".join(json.dumps(r) for r in points).encode())
+                   data="\n".join(json.dumps(r) for r in points).encode())
 
     steps = []
     for day in (date(2025, 10, 15), date(2025, 10, 15), date(2025, 10, 16), date(2025, 10, 26)):
@@ -84,8 +83,7 @@ def test_error_table_on_made_up_prices(monkeypatch):
                           "step": step, "ts": f"{at:%Y-%m-%d %H:%M:%S}", "median": price + 2, "q10": price + 1,
                           "q90": price + 3, "q01": price - 5, "q99": price + 5, "model": "made-up"})
     clickhouse.run(f"INSERT INTO {db}.forecast_steps FORMAT JSONEachRow",
-                   data="
-".join(json.dumps(r) for r in steps).encode())
+                   data="\n".join(json.dumps(r) for r in steps).encode())
 
     found = price_forecast.quarter_hour_rows("PRICE_TEST", date(2025, 10, 15), date(2025, 10, 26), points_db=db)
     assert sum(r["day"] == "2025-10-26" for r in found) == 100

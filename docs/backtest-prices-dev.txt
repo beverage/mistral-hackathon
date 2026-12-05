@@ -1,3 +1,4 @@
+Prices of 2025-10-01 to 2026-10-15: read from ClickHouse, hack.points.
 PRICE_DE_LU, delivery days 2025-10-01 to 2026-10-15: 380 days. Euros, one cycle a day at most.
 
 | Action taken every day | Euros | Days it was hindsight's choice |
@@ -17,6 +18,8 @@ PRICE_DE_LU, delivery days 2025-10-01 to 2026-10-15: 380 days. Euros, one cycle 
 Achievable gain (hindsight minus naive): 62,675.28 EUR.
 Share of the ceiling the list reaches: 89.0%.
 
+Prices of 2025-11-13 to 2026-10-15: read from ClickHouse, hack.points.
+Forecast only: no forecast service, so Timestral-209M run on this laptop (scripts/local_timestral.py), same weights and context, not the stored forecasts.
 PRICE_DE_LU, delivery days 2025-11-13 to 2026-10-15: 337 days. Euros, one cycle a day at most.
 
 | Action taken every day | Euros | Days it was hindsight's choice |
@@ -53,16 +56,17 @@ PRICE_DE_LU, delivery days 2025-11-13 to 2026-10-10: 60 days. Euros, one cycle a
 | --- | ---: |
 | Naive: midday_to_evening every day | 53,486.35 |
 | Forecast only: highest median of Timestral's forecast | 63,506.81 |
-| Agent: low effort, one run a day | 63,506.81 |
+| Agent: low effort, one run a day | 63,672.23 |
 | Perfect hindsight over the list | 65,157.94 |
 | Ceiling: best free pair of blocks (not a policy) | 73,043.97 |
 
 Achievable gain (hindsight minus naive): 11,671.59 EUR.
 Captured by forecast only (forecast only minus naive): 10,020.46 EUR, 85.9% of the achievable gain.
 Share of the ceiling the list reaches: 89.2%.
-Captured by the agent (agent minus naive): 10,020.46 EUR, 85.9% of the achievable gain.
+Captured by the agent (agent minus naive): 10,185.88 EUR, 87.3% of the achievable gain.
 Runs without a valid proposal, scored as hold: 0.
-Risk checker's flags: 21; the flagged proposals earned 11,252.40 EUR, against 0.00 for hold.
+Risk checker's flags: 20; the flagged proposals earned 10,036.64 EUR, against 0.00 for hold.
+Mean euros a day: 501.83 on flagged days, 1,340.89 on the others. On 20 of the 20 flagged days every action but hold was flagged too: the flag marks a thin day, not a poor choice.
 
 Misses: 5 days the agent's action lost money or earned less than midday_to_evening.
 | Day | Agent | Euros | Naive's euros | Cost against naive |

@@ -84,6 +84,7 @@ def test_the_agent_row_scores_its_kept_answers_counts_a_missing_proposal_as_hold
     text = backtest_prices.show(result, "X", DAYS[0], DAYS[1])
     assert "Runs without a valid proposal, scored as hold: 1." in text
     assert "Risk checker's flags: 1; the flagged proposals earned 800.00 EUR" in text
+    assert "Mean euros a day: 800.00 on flagged days, 0.00 on the others. On 1 of the 1 flagged days" in text
     assert "| 2026-09-02 | hold | 0.00 | 900.00 | 900.00 |" in text and "Misses: 1 days" in text
 
 

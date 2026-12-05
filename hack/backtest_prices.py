@@ -44,8 +44,10 @@ def load_prices(series: str, first: date, last: date, model: dict) -> dict[datet
         rows = clickhouse.rows("SELECT toString(ts) AS at, value FROM hack.points WHERE series = {s:String} "
                                "AND ts BETWEEN {a:DateTime} AND {b:DateTime}",
                                {"s": series, "a": f"{start:%Y-%m-%d %H:%M:%S}", "b": f"{end:%Y-%m-%d %H:%M:%S}"})
+        print(f"Prices of {first} to {last}: read from ClickHouse, hack.points.")
         return {datetime.fromisoformat(row["at"]): row["value"] for row in rows}
-    except (urllib.error.URLError, OSError):
+    except (urllib.error.URLError, OSError) as error:
+        print(f"Prices of {first} to {last}: ClickHouse unreachable ({error}), read from {FILES / f'{series}.json'}.")
         raw = json.loads((FILES / f"{series}.json").read_text())
         known = {datetime.fromtimestamp(stamp, timezone.utc).replace(tzinfo=None): price
                  for stamp, price in zip(raw["unix_seconds"], raw["price"]) if price is not None}
@@ -100,6 +102,8 @@ def agent_answers(day_list: list[date], ask: bool) -> dict[date, dict]:
         result = agent.run_agent(client, SERIES, day, EFFORT, tags=("backtest", "prices"))
         if result["failed_call"]:
             raise RuntimeError(f"the call to Mistral failed for {day}: {result['error']}")
+        if not result["trace_id"]:  # PREREG-PRICES 6: every run is traced, so an untraced answer is never kept
+            raise RuntimeError(f"the run for {day} has no Langfuse trace: check the LANGFUSE_ keys in .env")
         return {"action_id": (result["proposal"] or {}).get("action_id"), "error": result["error"],
                 "proposal_id": result["proposal_id"], "trace_id": result["trace_id"],
                 "seconds": result["total_s"], "cost_usd": result["cost_usd"]}
@@ -150,7 +154,11 @@ def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: 
         if agent is not None:
             row["agent"] = agent[day]["action_id"] or "hold"
             row["no_proposal"] = agent[day]["action_id"] is None
-            row["flagged"] = bool(forecaster) and cases[row["agent"]]["low"] < 0
+            from hack.agent import risk_verdict  # the checker's one rule, kept in vertical 3's file
+            row["flagged"] = bool(forecaster) and risk_verdict(cases[row["agent"]]) == "concern"
+            # every action but hold flagged: the flag is about the day, not the choice
+            row["thin_day"] = bool(forecaster) and all(risk_verdict(case) == "concern"
+                                                       for action, case in cases.items() if action != "hold")
         rows.append(row)
     totals = {action["id"]: round(sum(row["values"][action["id"]] for row in rows), 2) for action in model["action"]}
     naive = naive or max(totals, key=totals.get)
@@ -203,12 +211,19 @@ def agent_lines(result: dict) -> list[str]:
     rows, naive = result["rows"], result["naive"]
     gain, captured = result["hindsight_eur"] - result["naive_eur"], result["agent_eur"] - result["naive_eur"]
     flagged = [row for row in rows if row["flagged"]]
+    unflagged = [row for row in rows if not row["flagged"]]
+
+    def mean(some: list) -> float:
+        return sum(row["values"][row["agent"]] for row in some) / len(some) if some else 0.0
     misses = [row for row in rows if row["values"][row["agent"]] < 0 or row["values"][row["agent"]] < row["values"][naive]]
     lines = [f"Captured by the agent (agent minus naive): {captured:,.2f} EUR, "
              + (f"{captured / gain:.1%} of the achievable gain." if gain else "share undefined."),
              f"Runs without a valid proposal, scored as hold: {sum(row['no_proposal'] for row in rows)}.",
              f"Risk checker's flags: {len(flagged)}; the flagged proposals earned "
              f"{sum(row['values'][row['agent']] for row in flagged):,.2f} EUR, against 0.00 for hold.",
+             f"Mean euros a day: {mean(flagged):,.2f} on flagged days, {mean(unflagged):,.2f} on the others. "
+             f"On {sum(row['thin_day'] for row in flagged)} of the {len(flagged)} flagged days every action but "
+             "hold was flagged too: the flag marks a thin day, not a poor choice.",
              "", f"Misses: {len(misses)} days the agent's action lost money or earned less than {naive}.",
              "| Day | Agent | Euros | Naive's euros | Cost against naive |", "| --- | --- | ---: | ---: | ---: |"]
     for row in misses:

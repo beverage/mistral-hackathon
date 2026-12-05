@@ -23,7 +23,10 @@ def show(proposal: dict) -> None:
     print(f"  from    {proposal['proposed_by']}, {proposal['created_at']} UTC")
     print(f"  reason  {proposal['reason']}")
     for figure in proposal["figures"]:
-        print(f"  figure  {figure['ts']}  {figure['quantile']:8} {figure['value']}")
+        if "case" in figure:  # an action's euros in one case
+            print(f"  figure  {figure['action_id']:24} {figure['case']:6} {figure['value']:>10,.2f} EUR")
+        else:  # a proposal from before the battery cites a row of a level forecast
+            print(f"  figure  {figure['ts']}  {figure['quantile']:8} {figure['value']}")
     if proposal["review"]:
         review = proposal["review"]
         print(f"  critic  {review['verdict']} ({review['reviewer']}): {review['note']}")

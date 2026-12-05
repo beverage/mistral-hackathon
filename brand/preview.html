@@ -14,7 +14,7 @@
     --ramp-3: var(--brand-warn);
     --ramp-4: var(--brand-bad);
     --charge: var(--brand-accent);
-    --sell: var(--brand-warn);
+    --sell: var(--brand-text);
   }
   * { box-sizing: border-box; }
   body {
@@ -100,8 +100,10 @@
       <div class="card flagged">
         <div class="row"><span class="label">Proposal</span><span class="chip warn">Critic: flagged</span></div>
         <div class="action">night_to_morning</div>
+        <div class="plan"><span class="window charge">CHARGE 03:00</span><span class="window sell">SELL 08:00</span></div>
         <p>A flagged proposal keeps its buttons: the person still decides.</p>
         <div class="row"><span class="label">Left on the table</span><span class="money bad">€1,156</span></div>
+        <div class="buttons"><button class="primary">Approve</button><button>Reject</button></div>
       </div>
       <div class="card" style="margin-top: 24px">
         <div class="row"><span class="label">Proposal</span><span class="chip muted">No review yet</span></div>

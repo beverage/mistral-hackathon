@@ -1,9 +1,7 @@
 """The backtest: Timestral against naive baselines, then what each policy would have paid.
 
     uv run python -m hack.backtest                       # development period: a check of the harness
-    uv run python -m hack.backtest --days 30 --agent     # its last 30 days, asking the agent too
-    uv run python -m hack.backtest --held-back --agent   # the pre-registered run
-    uv run python -m hack.backtest --held-back --first-run   # its table of 4 December 2026 again
+    uv run python -m hack.backtest --held-back --first-run   # the table of 4 December 2026 again
 
 PREREG.md fixes what is measured and what counts as better; the constants
 below are that file in code. The held-back readings reach the database only
@@ -14,12 +12,12 @@ Layer 1, the forecast, is in this file. Layer 2, the three policies, is in
 hack/policies.py and needs the cost model in config/costs.toml.
 
 Forecasts and the agent's answers are kept in data/cache/, so printing the
-table again calls no model. --agent asks Mistral for the decision times that
-have no answer yet. Each run is one Langfuse trace tagged `backtest`, with a
-span per forecast made; each agent run is a trace of its own with the same tag.
+table again calls no model. The agent was asked with --agent on 4 December
+2026. It proposes for the battery since, so --agent is closed and the Rhine's
+kept answers are all there will be. Each run is one Langfuse trace tagged
+`backtest`, with a span per forecast made.
 """
 import argparse
-import os
 import random
 import subprocess
 import sys
@@ -28,7 +26,6 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from langfuse import get_client, propagate_attributes
-from mistralai.client import Mistral
 
 from hack import costs, forecast, policies, tools, tracing
 from hack.cache import cached
@@ -194,7 +191,7 @@ def main() -> int:
                         help="with --held-back: use only the readings the run of 4 December 2026 had, so its "
                              "table prints again after newer readings are loaded")
     parser.add_argument("--agent", action="store_true",
-                        help="ask the agent at every decision time that has no answer yet; this calls Mistral")
+                        help="closed: the agent proposes for the battery now. Its kept answers still print")
     parser.add_argument("--detail", action="store_true", help="also print one line per decision time")
     args = parser.parse_args()
     if args.held_back and (args.days or args.until or args.series != "KAUB_W"):
@@ -203,10 +200,9 @@ def main() -> int:
         parser.error("--until needs --days.")
     if args.first_run and not args.held_back:
         parser.error("--first-run goes with --held-back.")
-    if args.agent and not args.held_back and not args.days:
-        parser.error("--agent over the whole development year is about 700 calls to Mistral. Give --days as well.")
-    if args.agent and not os.environ.get("MISTRAL_API_KEY"):
-        parser.error("--agent needs MISTRAL_API_KEY in the environment or in .env.")
+    if args.agent:
+        parser.error("--agent is closed: the agent proposes for the battery now, on a delivery day "
+                     "(hack/agent.py). The Rhine's kept answers still print without it.")
 
     status, commit = prereg()
     if args.held_back and (status != "in force" or "uncommitted" in commit or commit == "not committed"):
@@ -270,8 +266,7 @@ def main() -> int:
         print("Not run: there is no cost model yet (config/costs.toml).")
     else:
         decisions = origins[::len(CLOCK_HOURS)]  # the first cut-off time of each day
-        client = Mistral(api_key=os.environ["MISTRAL_API_KEY"]) if args.agent else None
-        proposed = policies.proposals(client, args.series, decisions, tag, ask=args.agent)
+        proposed = policies.proposals(None, args.series, decisions, tag, ask=False)
         rows = policies.replay(values, decisions, model, proposed)
         policies.show(rows, policies.summarise(rows), model["unit"], args.detail)
     tracing.flush()

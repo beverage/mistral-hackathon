@@ -195,3 +195,19 @@ def test_the_made_up_list_keeps_the_rules_and_one_that_does_not_start_with_hold_
     battery.check(MODEL)
     with pytest.raises(ValueError, match="starts with 'hold'"):
         battery.check({**MODEL, "action": MODEL["action"][1:]})
+
+
+def test_forecast_values_price_the_low_case_against_the_battery_and_hold_at_zero():
+    median = prices(MIDNIGHT, 96, 50.0, (datetime(2026, 9, 1, 1), 10.0), (datetime(2026, 9, 1, 5), 100.0))
+    # a band of 50 either side of the median; ts as text, the way fetch_forecast returns it
+    steps = [{"ts": f"{at:%Y-%m-%d %H:%M:%S}", "median": price, "q10": price - 50, "q90": price + 50}
+             for at, price in median.items()]
+    worth = battery.forecast_values(MODEL, DAY, steps)
+    assert list(worth) == ["hold", "night", "midday"]
+    assert worth["hold"] == {"median": 0.0, "low": 0.0, "high": 0.0}
+    # night: median 10 * (90 - 10); low buys at 60 and sells at 50; high buys at -40 and sells at 150
+    assert worth["night"] == {"median": 800.0, "low": -150.0, "high": 1750.0}
+    assert worth["night"]["median"] == battery.value(MODEL, "night", DAY, median)
+    assert worth["midday"] == {"median": -50.0, "low": -1000.0, "high": 900.0}
+    with pytest.raises(battery.MissingPrice):
+        battery.forecast_values(MODEL, DAY, steps[:10])

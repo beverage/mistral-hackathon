@@ -37,6 +37,8 @@ from pull_prices import OUT, ZONES, check, parse, table  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 CLICKHOUSE = os.environ.get("CLICKHOUSE_URL", "http://127.0.0.1:8125")
+AUTH = {k: v for k, v in (("X-ClickHouse-User", os.environ.get("CLICKHOUSE_USER")),  # as hack/clickhouse.py
+                          ("X-ClickHouse-Key", os.environ.get("CLICKHOUSE_PASSWORD"))) if v}
 
 # The last reading of the development period: 15 October 2026, 23:45 in Paris and Berlin.
 DEV_END = int(datetime(2026, 10, 15, 21, 45, tzinfo=timezone.utc).timestamp())
@@ -47,7 +49,7 @@ PREREG_FILE = "PREREG-PRICES.md"
 
 def clickhouse(sql: str, body: bytes | None = None) -> str:
     url = CLICKHOUSE + "/?" + urllib.parse.urlencode({"query": sql})
-    request = urllib.request.Request(url, data=body, method="POST")
+    request = urllib.request.Request(url, data=body, method="POST", headers=AUTH)
     try:
         with urllib.request.urlopen(request, timeout=300) as response:
             return response.read().decode()

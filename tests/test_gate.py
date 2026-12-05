@@ -6,21 +6,24 @@ from unittest import mock
 
 import pytest
 
-from hack import agent, clickhouse, decide, server, store, tools
+from hack import agent, catalogue, clickhouse, decide, server, store, tools
 
-SHOWN = {
-    "last_reading": {"ts": "2026-10-08 03:00:00", "value": -2.0},
-    "forecast": [{"ts": "2026-10-08 09:00:00", "median": -1.2, "q10": -3.4, "q90": 1.0, "q01": -6.0, "q99": 3.0}],
+ACTION = "midday_to_evening"  # from the battery's list in config/battery.toml
+SHOWN = {  # what tools.get_forecast stores for a delivery day, cut down to two actions and one quarter-hour
+    "day": "2026-10-15", "series": "TEST_PRICE",
+    "actions": [{"id": "hold", "description": "Do nothing.", "median": 0.0, "low": 0.0, "high": 0.0},
+                {"id": ACTION, "description": "Charge at midday.", "median": 1220.96, "low": -29.62, "high": 2670.2}],
+    "steps": [{"ts": "2026-10-14 22:00:00", "median": 80.0, "q10": 65.0, "q90": 95.0}],
 }
-FIGURES = [{"ts": "2026-10-08 09:00:00", "quantile": "median", "value": -1.2}]
+FIGURES = [{"action_id": ACTION, "case": "median", "value": 1220.96}]
 
 
 def new_forecast() -> str:
-    return store.save_forecast("TEST_W", "2026-10-08 03:00:00", 24, SHOWN)
+    return store.save_forecast("TEST_PRICE", "2026-10-14 21:45:00", 96, SHOWN)
 
 
 def new_proposal() -> str:
-    return tools.propose_action(new_forecast(), "load_today", "a test", FIGURES, proposed_by="test")["proposal_id"]
+    return tools.propose_action(new_forecast(), ACTION, "a test", FIGURES, proposed_by="test")["proposal_id"]
 
 
 def count(table: str, proposal_id: str) -> int:
@@ -70,6 +73,7 @@ def test_an_approved_proposal_runs_once_as_a_dry_run():
     assert done["status"] == "executed"
     assert done["execution"]["dry_run"] == 1
     assert done["execution"]["message"].startswith("DRY RUN")
+    assert catalogue.actions()[ACTION] in done["execution"]["message"]  # the battery's words, to be read
 
     with pytest.raises(store.NotApproved):
         store.execute(proposal_id)
@@ -100,6 +104,13 @@ def test_conflicting_decision_rows_do_not_open_the_gate():
 
 # --- what a model can reach ---------------------------------------------------
 
+def test_the_actions_are_the_batterys_list():
+    assert list(catalogue.actions())[0] == "hold" and ACTION in catalogue.actions()
+    assert agent.tool_definitions()[1]["function"]["parameters"]["properties"]["action_id"]["enum"] \
+        == list(catalogue.actions())
+    assert f"- {ACTION}: " in server.PROPOSE_ACTION and "load_today" not in server.PROPOSE_ACTION
+
+
 def test_no_model_tool_decides_or_executes():
     mcp_tools = {tool.name for tool in asyncio.run(server.mcp.list_tools())}
     assert mcp_tools == {"get_forecast", "propose_action", "get_proposal"}
@@ -110,7 +121,7 @@ def test_no_model_tool_decides_or_executes():
 
 def test_proposing_through_the_mcp_server_only_stores_a_pending_row():
     result = asyncio.run(server.mcp.call_tool("propose_action", {
-        "forecast_id": new_forecast(), "action_id": "wait_1_day", "reason": "a test", "forecast_figures": FIGURES}))
+        "forecast_id": new_forecast(), "action_id": "hold", "reason": "a test", "forecast_figures": FIGURES}))
     stored = json.loads(result.content[0].text)
     assert stored["status"] == "pending"
     assert count("decisions", stored["proposal_id"]) == 0
@@ -120,21 +131,17 @@ def test_proposing_through_the_mcp_server_only_stores_a_pending_row():
 def test_a_malformed_proposal_is_not_stored():
     forecast_id = new_forecast()
     before = clickhouse.rows("SELECT count() AS n FROM {db:Identifier}.proposals")[0]["n"]
-    invented = [{"ts": "2026-10-08 09:00:00", "quantile": "median", "value": 5.0}]
+    invented = [{"action_id": ACTION, "case": "median", "value": 1220.97}]  # a cent off what was shown
     for bad in (
-        tools.propose_action("f-missing", "load_today", "a test", FIGURES, "test"),
-        tools.propose_action(forecast_id, "sell_the_barge", "a test", FIGURES, "test"),
-        tools.propose_action(forecast_id, "load_today", " ", FIGURES, "test"),
-        tools.propose_action(forecast_id, "load_today", "a test", [], "test"),
-        tools.propose_action(forecast_id, "load_today", "a test", invented, "test"),
+        tools.propose_action("f-missing", ACTION, "a test", FIGURES, "test"),
+        tools.propose_action(forecast_id, "sell_the_battery", "a test", FIGURES, "test"),
+        tools.propose_action(forecast_id, "load_today", "a test", FIGURES, "test"),  # the Rhine's: gone
+        tools.propose_action(forecast_id, ACTION, " ", FIGURES, "test"),
+        tools.propose_action(forecast_id, ACTION, "a test", [], "test"),
+        tools.propose_action(forecast_id, ACTION, "a test", invented, "test"),
     ):
         assert bad["error"] == "invalid proposal" and bad["problems"]
     assert clickhouse.rows("SELECT count() AS n FROM {db:Identifier}.proposals")[0]["n"] == before
-
-
-def test_the_last_reading_can_be_cited_as_observed():
-    observed = [{"ts": "2026-10-08 03:00:00", "quantile": "observed", "value": -2.0}]
-    assert "proposal_id" in tools.propose_action(new_forecast(), "load_today", "a test", observed, "test")
 
 
 # --- the human command --------------------------------------------------------
@@ -163,21 +170,7 @@ def test_the_decide_command_can_reject(monkeypatch):
     assert count("action_log", proposal_id) == 0
 
 
-# --- the real series ----------------------------------------------------------
-
-def test_get_forecast_on_the_real_series_is_stored_and_citable():
-    # Needs the model service and the loaded history; the gate tests above need neither.
-    loaded = (clickhouse.rows("SELECT 1 FROM system.tables WHERE database = 'hack' AND name = 'points'")
-              and clickhouse.rows("SELECT 1 FROM hack.points WHERE series = 'KAUB_W' LIMIT 1"))
-    if not loaded:
-        pytest.skip("KAUB_W is not loaded: run scripts/load_series.py")
-    shown = tools.get_forecast("KAUB_W", 12, server.clock("KAUB_W"))
-    assert [row["ts"] for row in shown["forecast"]] and shown["last_reading"]["ts"]
-    first = shown["forecast"][0]
-    cited = [{"ts": first["ts"], "quantile": "q10", "value": first["q10"]},
-             {"ts": shown["last_reading"]["ts"], "quantile": "observed", "value": shown["last_reading"]["value"]}]
-    assert "proposal_id" in tools.propose_action(shown["forecast_id"], "wait_1_day", "a test", cited, "test")
-
+# --- the server ---------------------------------------------------------------
 
 def test_the_server_answers_the_librechat_container_by_name_and_no_other_outside_name():
     from starlette.testclient import TestClient

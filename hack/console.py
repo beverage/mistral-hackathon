@@ -70,6 +70,8 @@ def dressed(proposal: dict) -> dict:
     if day and "actions" in shown:  # a proposal from before the battery cites a level forecast: no actions, no windows
         windows = windows_of(proposal["action_id"], date.fromisoformat(day), battery.load())
     return {**proposal, "forecast": shown, "windows": windows,
+            "forecast_model": (forecast or {}).get("model") or "",
+            "forecast_made_at": (forecast or {}).get("created_at"),
             "trace_url": tracing.trace_url(proposal.get("trace_id") or "")}
 
 
@@ -78,9 +80,14 @@ async def page(request):
 
 
 async def proposals(request):
+    """The pending proposals of a delivery day, newest first: the one a run just made is at the top.
+
+    A database can hold pending proposals from before the battery, made on a level forecast with no actions
+    to show. They are left out here, not decided: `hack.decide` still lists them.
+    """
     try:
-        waiting = store.pending()
-        return Json([dressed(store.get_proposal(p["proposal_id"])) for p in waiting])
+        waiting = [dressed(store.get_proposal(p["proposal_id"])) for p in reversed(store.pending())]
+        return Json([p for p in waiting if "actions" in p["forecast"]])
     except UNREACHABLE as error:
         return Json({"error": f"the store is not reachable: {error}"}, status_code=503)
 

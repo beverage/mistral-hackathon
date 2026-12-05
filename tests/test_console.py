@@ -57,6 +57,17 @@ def test_the_pending_route_carries_the_forecast_and_the_windows(client, seeded):
     assert charge_opens < charge_closes
 
 
+def test_the_list_is_newest_first_and_leaves_out_proposals_from_before_the_battery(client, seeded):
+    level = store.save_forecast("GAUGE_KAUB", "2026-10-14 22:00:00", 48,
+                                {"last_reading": {}, "forecast": []}, model="a level forecast")
+    older = store.propose(level, "GAUGE_KAUB", "2026-10-14 22:00:00", "hold", "a river idea", [], "a test")
+    listed = [p["proposal_id"] for p in client.get("/api/proposals").json()]
+    assert older not in listed, "a level forecast has no actions to show"
+    newest_first = [p["proposal_id"] for p in reversed(store.pending()) if p["proposal_id"] in seeded]
+    assert [p for p in listed if p in seeded] == newest_first, "a run's fresh proposal is at the top"
+    assert older in [p["proposal_id"] for p in store.pending()], "left out of the page, not decided"
+
+
 def test_one_proposal_by_id_and_an_unknown_one(client, seeded):
     assert client.get(f"/api/proposals/{seeded[0]}").json()["proposal_id"] == seeded[0]
     assert client.get("/api/proposals/p-nothing").status_code == 404

@@ -242,6 +242,15 @@ function cases(p) {
   return actions.find((a) => a.id === p.action_id) || null;
 }
 
+// The two hours of the day the forecast prices lowest and highest. They sit beside the plan and never
+// replace it: the plan's own hours are what an approval records. "" for a forecast that has no summary.
+function hours(p) {
+  const { cheapest, dearest } = (p.forecast || {}).summary || {};
+  if (!cheapest || !dearest) return "";
+  return `Forecast's lowest-price hours ${cheapest.from} to ${cheapest.to}`
+    + ` · highest-price hours ${dearest.from} to ${dearest.to}`;
+}
+
 // ---------------------------------------------------------------- the loop: who did what, and when
 
 function loop(p) {
@@ -466,6 +475,7 @@ function list() {
         <div class="row"><span class="label">${text(dayName((p.forecast || {}).day))}</span>
           <span class="chip ${c.cls}">${c.chip}</span></div>
         <div class="headline">${text(plan(p).words)}</div>
+        ${hours(p) ? `<div class="meta">${text(hours(p))}</div>` : ""}
         <div class="meta">${proposed ? `${euros(proposed.median)} expected, ${euros(proposed.low)} on a bad day · `
           : ""}suggested ${stamp(p.created_at)}</div>
       </button></li>`;

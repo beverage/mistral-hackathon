@@ -55,6 +55,17 @@ def test_the_pending_route_carries_the_forecast_and_the_windows(client, seeded):
     assert sorted(one["windows"]) == ["charge", "discharge"], "the two windows to shade"
     charge_opens, charge_closes = one["windows"]["charge"]
     assert charge_opens < charge_closes
+    # A row of the waiting list names the forecast's lowest-price and highest-price hours, beside the plan.
+    for stretch in ("cheapest", "dearest"):
+        hours = one["forecast"]["summary"][stretch]
+        assert len(hours["from"]) == 5 and len(hours["to"]) == 5, "local clock times, HH:MM"
+
+
+def test_a_row_names_the_forecasts_hours_under_the_plan_and_not_in_its_place():
+    page = console.PAGE.read_text()
+    assert "lowest-price hours" in page and "highest-price hours" in page
+    row = page[page.index("function list()"):page.index("talking to the server")]
+    assert row.index("plan(p).words") < row.index("hours(p)"), "the plan is the headline; the hours come under it"
 
 
 def test_the_list_is_newest_first_and_leaves_out_proposals_from_before_the_battery(client, seeded):

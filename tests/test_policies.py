@@ -3,6 +3,7 @@
 Nothing here reads config/costs.toml or config/actions.toml, calls a model or
 touches a held-back reading.
 """
+import json
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -80,6 +81,12 @@ def test_the_agent_is_not_compared_until_it_has_answered_every_time_and_no_gain_
     assert part["agent_runs"] == 1 and "agent" not in part and "share" not in part
     flat = policies.summarise(policies.replay(levels(120, 120, 120), [(DAY, ORIGIN)], MODEL, {ORIGIN: "now"}))
     assert flat["achievable"] == 0 and flat["share"] is None
+
+
+def test_the_rhines_kept_answers_are_read_under_the_prompt_they_were_given():
+    # The agent's prompt is the battery's now. Friday's table still prints its agent row from these files.
+    kept = [json.loads(path.read_text())["key"] for path in (cache.ROOT / "agent").glob("*.json")]
+    assert kept and {key["prompt"] for key in kept} == {policies.KEPT_PROMPT}
 
 
 def test_the_agent_is_asked_once_per_decision_time_and_a_failed_call_is_not_kept(tmp_path, monkeypatch):

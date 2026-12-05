@@ -8,8 +8,6 @@ data/cache/agent/, so the table prints again without a call to Mistral and one
 run stays the one sample. Its proposals go to a database of their own: nobody
 approves them and nothing runs.
 """
-import hashlib
-import json
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -20,6 +18,11 @@ from hack.cache import cached, stored
 ZONE = ZoneInfo("Europe/Berlin")  # the clock the loading day is read on
 EFFORT = "low"  # the agent's reasoning effort in the backtest
 DATABASE = "hack_backtest"  # where the backtest's proposals go, away from the ones a person decides
+
+# The key of the kept answers in data/cache/agent/: a hash of the prompt and the tools the agent had on
+# 4 December 2026, when it was asked about the Rhine. The agent has since moved to the battery, so the hash is
+# written down here: worked out from today's prompt it would match none of them.
+KEPT_PROMPT = "ddee6f15028fc530"
 
 
 def days_later(origin: datetime, days: int) -> datetime:
@@ -87,12 +90,8 @@ def proposals(client, series: str, decisions: list, tag: str, ask: bool) -> dict
     """Decision time -> the agent's action id (None if its run stored no valid proposal), for every time known.
 
     A time not yet in the cache is run now if `ask` is set, and left out
-    otherwise. The key includes the prompt and the tools, so changing either
-    asks again rather than reusing an answer to a different question.
+    otherwise. The key includes the prompt and the tools the answers were given (KEPT_PROMPT).
     """
-    asked = agent.system_prompt() + json.dumps(agent.tool_definitions())
-    prompt = hashlib.sha256(asked.encode()).hexdigest()[:16]
-
     def run(origin: datetime) -> dict:
         result = agent.run_agent(client, series, origin, EFFORT, tags=("backtest", tag))
         if result["failed_call"]:  # not the model's answer: stop, so that the run can be made again
@@ -105,7 +104,7 @@ def proposals(client, series: str, decisions: list, tag: str, ask: bool) -> dict
     with own_database():
         for _, origin in decisions:
             key = {"series": series, "asof": f"{origin:%Y-%m-%d %H:%M:%S}", "model": agent.MODEL,
-                   "effort": EFFORT, "prompt": prompt}
+                   "effort": EFFORT, "prompt": KEPT_PROMPT}
             answer = cached("agent", key, lambda: run(origin)) if ask else stored("agent", key)
             if answer is not None:
                 found[origin] = answer["action_id"]

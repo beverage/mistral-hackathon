@@ -12,11 +12,12 @@ SHOWN = {
     "forecast": [{"ts": "2026-10-08 09:00:00", "median": -1.2, "q10": -3.4, "q90": 1.0, "q01": -6.0, "q99": 3.0}],
 }
 FIGURES = [{"ts": "2026-10-08 09:00:00", "quantile": "median", "value": -1.2}]
+ACTION = "midday_to_evening"  # from the battery's list in config/battery.toml
 
 
 def new_proposal() -> str:
     forecast_id = store.save_forecast("TEST_W", "2026-10-08 03:00:00", 24, SHOWN, model="timestral-209m")
-    return tools.propose_action(forecast_id, "load_today", "a test", FIGURES, proposed_by="test")["proposal_id"]
+    return tools.propose_action(forecast_id, ACTION, "a test", FIGURES, proposed_by="test")["proposal_id"]
 
 
 def fake_client(content: str):

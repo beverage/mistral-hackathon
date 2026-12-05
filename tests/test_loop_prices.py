@@ -293,7 +293,11 @@ def test_the_servers_tomorrow_follows_the_newest_price_and_no_later_day_is_forec
 
     assert ask(series="TEST_PRICE")["day"] == "2026-10-15"
     assert ask(series="TEST_PRICE", day="2026-10-14")["day"] == "2026-10-14"  # an earlier day can be replayed
-    assert "cannot be forecast yet" in ask(series="TEST_PRICE", day="2026-10-16")["error"]
+    refused = ask(series="TEST_PRICE", day="2026-10-16")["error"]
+    assert "cannot be forecast yet" in refused
+    # The chat once took the day it had worked on for today and asked for the day after: the refusal names tomorrow.
+    assert "Tomorrow is 2026-10-15" in refused and "with no day" in refused
+    assert "never work out a date yourself" in server.mcp.instructions
     assert "YYYY-MM-DD" in ask(series="TEST_PRICE", day="tomorrow")["error"]
 
     monkeypatch.setenv("HACK_ASOF", "2026-12-02 22:45:00")  # winter time: 23:45 in Berlin on 2 December

@@ -49,7 +49,9 @@ mcp = MCPServer(
         "A battery on the day-ahead electricity market. See what each action of its fixed list is forecast to "
         "earn on a delivery day, then propose one action for a person to approve or reject. "
         "You cannot approve, reject or carry out a proposal yourself. "
-        "Always tell the person which delivery day an answer is for, and pass on any note that comes with it."
+        "Always tell the person which delivery day an answer is for, and pass on any note that comes with it. "
+        "You are not told today's date, so never work out a date yourself: for tomorrow, call get_forecast "
+        "with no day, and the answer says which day that is. Pass a day only when the person names one in full."
     ),
 )
 
@@ -93,7 +95,10 @@ def get_forecast(series: str = "PRICE_DE_LU", day: str = "") -> dict:
     except ValueError:
         return {"error": f"day must be YYYY-MM-DD, not {day!r}"}
     if wanted > latest:
-        return {"error": f"{wanted} cannot be forecast yet: the newest price allows {latest} at the latest"}
+        # A model that takes the day it last worked on for today asks for the day after tomorrow. Say which
+        # day tomorrow is, so its next call is the right one.
+        return {"error": f"{wanted} cannot be forecast yet: the newest price allows {latest} at the latest. "
+                         f"Tomorrow is {latest}: call get_forecast again with no day to get it."}
     return {**({"note": note} if note else {}), **tools.get_forecast(series, wanted)}
 
 

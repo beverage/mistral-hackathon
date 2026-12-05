@@ -124,12 +124,15 @@ class Scripted:
     """A Mistral client that does what the prompt asks: get_forecast, then propose the action with the best
     median case, citing that figure."""
 
-    def __init__(self):
-        self.asked = []
+    def __init__(self, note: str = ""):
+        self.asked, self.note = [], note  # `note` is its answer as the risk checker, which is asked without tools
         self.chat = SimpleNamespace(complete=self.complete)
 
     def complete(self, **request):
         self.asked.append(request)
+        if "tools" not in request:
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=self.note))],
+                                   usage=SimpleNamespace(prompt_tokens=500, completion_tokens=50))
         last = request["messages"][-1]
         if isinstance(last, dict) and last.get("role") == "tool":
             shown = json.loads(last["content"])
@@ -160,6 +163,102 @@ def test_an_agent_run_proposes_for_the_delivery_day_it_was_given(prices):
     assert proposal["status"] == "pending" and proposal["action_id"] == ACTION and shown["day"] == "2026-10-15"
     assert proposal["figures"] == [{"action_id": ACTION, "case": "median",
                                     "value": battery.forecast_values(MODEL, DAY, made_up_steps(DAY))[ACTION]["median"]}]
+
+
+def test_the_planner_is_given_the_batterys_task_and_nothing_of_the_rhine():
+    prompt = agent.system_prompt()
+    for action in MODEL["action"]:
+        assert f"- {action['id']}: {action['description']}" in prompt
+    for word in ("median", "low", "high", "`hold`"):
+        assert word in prompt
+    for rhine in ("Rhine", "Kaub", "barge", "surcharge", " cm"):
+        assert rhine not in prompt, rhine
+
+
+# --- the risk checker -----------------------------------------------------------
+
+def note_client(content='{"note": "a note"}'):
+    """A Mistral client whose one answer is `content`, and which keeps what it was asked."""
+    asked = []
+
+    def complete(**request):
+        asked.append(request)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+                               usage=SimpleNamespace(prompt_tokens=1000, completion_tokens=100))
+
+    return SimpleNamespace(chat=SimpleNamespace(complete=complete), asked=asked)
+
+
+def proposal_with_low_case(low: float) -> str:
+    """A pending proposal for ACTION on a stored forecast in which ACTION's low case is `low` euros."""
+    shown = {"day": "2026-10-15", "series": "TEST_PRICE", "steps": [], "actions": [
+        {"id": "hold", "description": "Do nothing.", "median": 0.0, "low": 0.0, "high": 0.0},
+        {"id": ACTION, "description": "Charge at midday.", "median": 1220.96, "low": low, "high": 2670.2}]}
+    forecast_id = store.save_forecast("TEST_PRICE", "2026-10-14 21:45:00", 96, shown)
+    return tools.propose_action(forecast_id, ACTION, "a test",
+                                [{"action_id": ACTION, "case": "median", "value": 1220.96}], "test")["proposal_id"]
+
+
+def test_the_rule_flags_an_action_that_loses_money_in_the_low_case_and_no_other():
+    assert agent.risk_verdict({"median": 1220.96, "low": -0.01, "high": 2670.2}) == "concern"
+    assert agent.risk_verdict({"median": 0.0, "low": 0.0, "high": 0.0}) == "agree"  # hold is never flagged
+    assert agent.risk_verdict({"median": 1220.96, "low": 396.19, "high": 2670.2}) == "agree"
+
+
+def test_the_rule_decides_the_verdict_and_the_model_only_writes_the_note():
+    # The model says the opposite of the rule each time. Its verdict is not read.
+    flagged = proposal_with_low_case(-29.62)
+    client = note_client('{"verdict": "agree", "note": "Loses 29.62 EUR if the day goes against it."}')
+    review = agent.review(client, flagged)
+    assert (review["verdict"], review["note"]) == ("concern", "Loses 29.62 EUR if the day goes against it.")
+    assert store.get_proposal(flagged)["review"]["reviewer"] == "risk_checker"  # seam 3's name
+    asked = json.loads(client.asked[0]["messages"][1]["content"])
+    assert asked["verdict"] == "concern"
+    assert asked["proposed"] == {"action_id": ACTION, "median": 1220.96, "low": -29.62, "high": 2670.2}
+
+    sound = proposal_with_low_case(396.19)
+    review = agent.review(note_client('{"verdict": "concern", "note": "Earns in all three cases."}'), sound)
+    assert review["verdict"] == "agree" and store.get_proposal(sound)["review"]["verdict"] == "agree"
+    assert store.get_proposal(sound)["status"] == "pending"  # a review decides nothing
+
+
+def test_the_note_is_read_past_the_models_reasoning():
+    # Large 4 answers with a list of chunks, its reasoning first. Only the text is the answer.
+    chunks = [SimpleNamespace(type="thinking", thinking=[SimpleNamespace(type="text", text='{"note": "a thought"}')]),
+              SimpleNamespace(type="text", text='{"note": "Earns in '), SimpleNamespace(type="text", text='all cases."}')]
+    assert agent.answer_text(chunks) == '{"note": "Earns in all cases."}'
+    assert agent.answer_text('{"note": "plain"}') == '{"note": "plain"}' and agent.answer_text(None) == ""
+    review = agent.review(note_client(chunks), proposal_with_low_case(396.19))
+    assert (review["verdict"], review["note"]) == ("agree", "Earns in all cases.")
+
+
+def test_the_verdict_stands_when_the_checkers_model_fails_or_cannot_be_read():
+    def failing(**request):
+        raise TimeoutError("no answer")
+
+    for client in (SimpleNamespace(chat=SimpleNamespace(complete=failing)), note_client("not json"),
+                   note_client('{"note": ""}')):
+        flagged = proposal_with_low_case(-29.62)
+        review = agent.review(client, flagged)
+        assert review["verdict"] == "concern"
+        assert "-29.62 EUR" in review["note"] and "1,220.96 EUR" in review["note"]  # the rule's own sentence
+        assert store.get_proposal(flagged)["review"]["note"] == review["note"]
+
+
+def test_a_proposal_whose_forecast_does_not_show_its_action_is_a_concern_without_a_model_call():
+    level = store.save_forecast("KAUB_W", "2026-10-08 03:00:00", 24, {"forecast": []})  # from before the battery
+    old = store.propose(level, "KAUB_W", "2026-10-08 03:00:00", "load_today", "a test", [], "test")
+    client = note_client()
+    assert agent.review(client, old)["verdict"] == "concern" and client.asked == []
+
+
+def test_a_run_with_the_checker_carries_its_review_and_the_euros_it_scores(prices):
+    result = agent.run_agent(Scripted(note='{"note": "Earns in all three cases."}'), "TEST_PRICE", DAY, critic=True)
+    euros = battery.forecast_values(MODEL, DAY, made_up_steps(DAY))[ACTION]
+    assert result["review"]["verdict"] == ("concern" if euros["low"] < 0 else "agree")
+    assert result["review"]["note"] == "Earns in all three cases."
+    assert result["scores"] == {"forecast_eur": euros["median"], "low_case_eur": euros["low"]}
+    assert len(result["calls"]) == 2 and result["cost_usd"] > 0  # the checker's call is costed, not counted as a turn
 
 
 # --- the MCP server -------------------------------------------------------------

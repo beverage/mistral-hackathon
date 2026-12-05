@@ -23,9 +23,10 @@ ORDER BY (created_at, forecast_id);
 -- Tables made before the model column existed get it here.
 ALTER TABLE {db:Identifier}.forecasts ADD COLUMN IF NOT EXISTS model LowCardinality(String) DEFAULT '';
 
--- The critic's review of a proposal: a second model reads the proposal and the
--- forecast it rests on, and says whether it agrees. It decides nothing: the
--- person sees the review beside the proposal.
+-- A review of a proposal. The reviewer is `risk_checker` (hack/agent.py): a
+-- concern when the proposed action loses money in the low case, with a note.
+-- Rows from before the battery have the reviewer `critic/<model>`. A review
+-- decides nothing: the person sees it beside the proposal.
 CREATE TABLE IF NOT EXISTS {db:Identifier}.reviews
 (
     proposal_id String,

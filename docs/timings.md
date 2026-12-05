@@ -940,4 +940,5 @@ same quarter-hour yesterday and 53.6 for a week before). Its q10-q90 band holds 
   `CLICKHOUSE_URL` has no port.
 - **`scripts/load_prices.py` sent no credentials**, so it failed on Cloud. It now sends the same two headers as
   `hack/clickhouse.py`.
-- Not run: the full development year from 13 November 2025, and France.
+- The full development year, run at 13:45 (`--days 337`, 3 min 26 s, every forecast stored): MAE 21.2 against
+  31.1 and 38.2, both "beats"; q10-q90 holds 77.2%. The last 60 days are the hardest of the year. Not run: France.

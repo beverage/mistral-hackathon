@@ -6,3 +6,14 @@ PRICE_DE_LU, delivery days 2026-08-17 to 2026-10-15: 60 days, 5760 quarter-hours
   inside q10-q90 69.0% (80% expected), inside q01-q99 97.0% (98% expected)
   Timestral minus same quarter-hour yesterday: -13.68, 90% interval [-17.79, -9.63]: beats
   Timestral minus a week before: -24.15, 90% interval [-32.17, -16.13]: beats
+
+--- The whole development year (Saturday 5 December 2026, 13:45) ---
+
+0 forecasts made in 206 s, 337 were already stored. Each: 4096 quarter-hours of history, one delivery day ahead. Model: timestral-209m-local.
+
+PRICE_DE_LU, delivery days 2025-11-13 to 2026-10-15: 337 days, 32340 quarter-hours. EUR/MWh.
+  mean absolute error   Timestral median    21.19   same quarter-hour yesterday    31.11   a week before    38.24
+  pinball (0.1/0.5/0.9) Timestral            6.97   same quarter-hour yesterday    15.55   a week before    19.12
+  inside q10-q90 77.2% (80% expected), inside q01-q99 97.1% (98% expected)
+  Timestral minus same quarter-hour yesterday: -9.92, 90% interval [-11.44, -8.38]: beats
+  Timestral minus a week before: -17.04, 90% interval [-19.55, -14.68]: beats

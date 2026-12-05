@@ -46,7 +46,7 @@ def test_steps_for_stores_once(monkeypatch):
 
 def test_steps_for_refuses_unknown_arm_and_series():
     with pytest.raises(ValueError):
-        price_forecast.steps_for(date(2026, 10, 15), arm="with_weather")
+        price_forecast.steps_for(date(2026, 10, 15), arm="no_such_arm")
     with pytest.raises(ValueError):
         price_forecast.steps_for(date(2026, 10, 15), series="KAUB_W")
 
@@ -101,3 +101,17 @@ def test_error_table_on_made_up_prices(monkeypatch):
     assert line["against_week_before"]["verdict"] == "beats"
     assert line["against_week_before"]["difference"] == pytest.approx(-5)
     assert "no forecast" not in price_forecast.show(line, date(2025, 10, 15), date(2025, 10, 26))
+
+
+def test_against_arm_compares_on_the_quarter_hours_both_have():
+    """with_weather is 1 off the price, prices_only 3 off, on two days; a quarter-hour only one arm has is left out."""
+    def made(error, stamps):
+        return [{"day": ts[:10], "ts": ts, "price": 50.0, "median": 50.0 + error} for ts in stamps]
+
+    both = ["2026-10-14 10:00:00", "2026-10-14 10:15:00", "2026-10-15 10:00:00", "2026-10-15 10:15:00"]
+    a = price_forecast.against_arm("PRICE_TEST", made(1, both + ["2026-10-15 11:00:00"]), made(-3, both),
+                                   "prices_only")
+    assert a["quarter_hours"] == 4
+    assert a["difference"] == pytest.approx(-2.0)
+    assert a["low"] == pytest.approx(-2.0) and a["high"] == pytest.approx(-2.0)
+    assert a["verdict"] == "beats"

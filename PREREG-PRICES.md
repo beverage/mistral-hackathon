@@ -188,8 +188,8 @@ Still open. Each proposal is the draft's, not a decision:
 | Item | Proposal |
 | --- | --- |
 | Download and last held-back day | The download made when this is put in force; its last whole delivery day |
-| The naive action's id | Worked out on development prices by vertical 2 and written here before the run |
-| The check of the action list | Done on development prices before this is put in force; any change to the list is listed here |
+| The naive action's id | Measured by vertical 2: `midday_to_evening`, the action that earned most over the development days (342,487 EUR over 380 days of `PRICE_DE_LU`, 1 October 2025 to 15 October 2026) |
+| The check of the action list | Measured by vertical 2: on German development prices the list reaches 89.0% of the ceiling (the best free pair of blocks) over 380 days. No window was changed |
 | History handed to Timestral | 4,096 prices |
 | What the teammate's earlier backtest covered | To be stated in section 7 |
 

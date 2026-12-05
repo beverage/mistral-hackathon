@@ -33,6 +33,7 @@
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 32px; }
   .label { font-size: 13px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand-muted); }
   .muted { color: var(--brand-muted); }
+  a { color: var(--brand-accent); }
 
   /* top bar */
   .top { position: sticky; top: 0; z-index: 5; background: var(--brand-bg); border-bottom: 1px solid var(--brand-border); }
@@ -43,33 +44,71 @@
   .tabs button[aria-selected="true"] { color: var(--brand-text); background: var(--brand-surface); }
   @media (hover: hover) and (pointer: fine) { .tabs button[aria-selected="false"]:hover { color: var(--brand-text); } }
   .spacer { flex: 1; }
-  .deadline { font-size: 13px; }
   .top img { display: block; }
 
-  /* page head: index label, then one title in 800 */
+  /* page head */
   main.wrap { padding-top: 48px; padding-bottom: 64px; }
-  .head { margin-bottom: 32px; }
+  .head { margin-bottom: 28px; }
   h1 { margin-top: 8px; font-size: 44px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
+  .head .note { margin-top: 10px; color: var(--brand-muted); }
 
-  /* the one card of each view */
-  .card { background: var(--brand-surface); border: 1px solid var(--brand-border); border-radius: var(--brand-radius); padding: 32px; }
+  /* the one card of each view, read as numbered steps */
+  .card { background: var(--brand-surface); border: 1px solid var(--brand-border); border-radius: var(--brand-radius); padding: 0 32px; }
   .card.flagged { border-left: 4px solid var(--brand-warn); }
-  .summary { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; padding-bottom: 28px; margin-bottom: 24px; border-bottom: 1px solid var(--brand-border); }
-  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
-  .action { font-size: 22px; font-weight: 600; margin: 6px 0 12px; }
+  .step { padding: 28px 0; border-top: 1px solid var(--brand-border); }
+  .step:first-child { border-top: 0; }
+  .step > .label { display: block; margin-bottom: 14px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .action { font-size: 28px; font-weight: 800; letter-spacing: -0.01em; }
   .chip { display: inline-block; padding: 2px 10px; border-radius: var(--brand-radius); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid currentColor; }
   .chip.good { color: var(--brand-good); }
   .chip.warn { color: var(--brand-warn); }
-  .plan { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 20px; }
+  .chip.muted { color: var(--brand-muted); }
+  .plan { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
   .window { padding: 4px 12px; border-radius: var(--brand-radius); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--brand-bg); }
   .window.charge { background: var(--charge); }
   .window.sell { background: var(--sell); }
+  .why { max-width: 640px; }
   .money { font-size: 36px; font-weight: 800; line-height: 1.1; }
   .money.good { color: var(--brand-good); }
   .money.bad { color: var(--brand-bad); }
 
-  /* decision */
-  .decide { display: flex; flex-direction: column; gap: 12px; }
+  /* what it is worth: one bar from the worst case to the best */
+  .worth { display: flex; align-items: baseline; gap: 12px; }
+  .range { margin-top: 20px; }
+  .bar { position: relative; height: 10px; background: var(--brand-bg); border-radius: var(--brand-radius); }
+  .bar > span { position: absolute; top: 0; height: 100%; }
+  .bar .loss { background: var(--brand-bad); border-radius: var(--brand-radius) 0 0 var(--brand-radius); }
+  .bar .gain { background: var(--brand-good); border-radius: 0 var(--brand-radius) var(--brand-radius) 0; }
+  .bar .zero { width: 1px; background: var(--brand-text); top: -5px; height: 20px; }
+  .bar .mark { width: 3px; background: var(--brand-text); top: -7px; height: 24px; border-radius: 2px; }
+  .ends { display: flex; justify-content: space-between; margin-top: 14px; font-size: 14px; color: var(--brand-muted); }
+  .ends b { font-weight: 600; color: var(--brand-text); }
+
+  /* charts */
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 10px; font-size: 13px; color: var(--brand-muted); }
+  .legend i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: middle; }
+  .chart-wrap { position: relative; }
+  svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { font-family: var(--brand-font); font-size: 12px; fill: var(--brand-muted); }
+  .tip { position: absolute; pointer-events: none; padding: 6px 10px; border-radius: var(--brand-radius); background: var(--brand-bg); border: 1px solid var(--brand-border); font-size: 13px; white-space: nowrap; opacity: 0; }
+  .tip.on { opacity: 1; }
+  .caption { margin-top: 12px; font-size: 14px; color: var(--brand-muted); }
+
+  /* the other plans, open: the comparison is part of the judgement */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; padding: 0 16px 10px 0; font-size: 13px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand-muted); }
+  th.r, td.r { text-align: right; padding-right: 0; padding-left: 32px; width: 110px; }
+  td { padding: 12px 16px 12px 0; border-top: 1px solid var(--brand-border); vertical-align: middle; }
+  td.r { font-weight: 600; }
+  tr.chosen td { background: var(--brand-bg); }
+  tr.chosen td:first-child { font-weight: 800; }
+  td .window { font-size: 11px; padding: 2px 8px; }
+
+  /* the decision, last */
+  .trust { margin-bottom: 20px; max-width: 640px; color: var(--brand-muted); }
+  .trust b { color: var(--brand-text); font-weight: 600; }
+  .decide { display: flex; flex-direction: column; gap: 16px; max-width: 420px; }
   .ack { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
   .ack input { margin-top: 3px; accent-color: var(--brand-warn); width: 16px; height: 16px; }
   .ack b { color: var(--brand-warn); }
@@ -82,35 +121,15 @@
   .status { font-size: 22px; font-weight: 600; }
   .outcome { display: flex; flex-direction: column; gap: 6px; transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out); }
   .outcome.enter { opacity: 0; transform: translateY(6px); }
-
-  /* charts */
-  .legend { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 8px; font-size: 13px; color: var(--brand-muted); }
-  .legend i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: middle; }
-  .chart-wrap { position: relative; }
-  svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
-  svg text { font-family: var(--brand-font); font-size: 12px; fill: var(--brand-muted); }
-  .tip { position: absolute; pointer-events: none; padding: 6px 10px; border-radius: var(--brand-radius); background: var(--brand-bg); border: 1px solid var(--brand-border); font-size: 13px; white-space: nowrap; opacity: 0; }
-  .tip.on { opacity: 1; }
-
-  /* other plans: closed by default */
-  details.alts { margin-top: 16px; }
-  details.alts > summary { cursor: pointer; list-style: none; padding: 8px 0; }
-  details.alts > summary::-webkit-details-marker { display: none; }
-  details.alts > summary::before { content: "+ "; }
-  details.alts[open] > summary::before { content: "− "; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--brand-surface); border: 1px solid var(--brand-border); }
-  td { padding: 12px 16px; border-bottom: 1px solid var(--brand-border); vertical-align: middle; }
-  tr:last-child td { border-bottom: 0; }
-  td.r { text-align: right; font-weight: 800; }
-  td .chip { margin-left: 8px; font-size: 11px; padding: 1px 6px; }
+  .provenance { margin-top: 24px; font-size: 13px; color: var(--brand-muted); }
 
   .note { margin-bottom: 24px; color: var(--brand-muted); max-width: 640px; }
 
   @media (max-width: 800px) {
-    .wrap { padding: 0 16px; } .card { padding: 20px; } h1 { font-size: 32px; }
-    .summary { grid-template-columns: 1fr; gap: 24px; }
+    .wrap { padding: 0 16px; } .card { padding: 0 20px; } h1 { font-size: 32px; }
     .top .wrap { flex-wrap: wrap; height: auto; padding-block: 10px; gap: 10px 16px; }
     .chart-wrap { overflow-x: auto; } svg.chart { min-width: 640px; }
+    table, .decide { font-size: 13px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .btn, .outcome { transition: opacity 150ms ease; }
@@ -128,46 +147,80 @@
       <button role="tab" id="tab-record" aria-controls="record" aria-selected="false" tabindex="-1">Track record</button>
     </nav>
     <div class="spacer"></div>
-    <span class="deadline label">Auction closes at noon</span>
     <img src="../brand/logo.svg" alt="Cheap to dear, in five blocks" width="104" height="16">
   </div>
 </header>
 
 <main class="wrap">
 
-  <!-- ================= TOMORROW'S PLAN ================= -->
+  <!-- ================= THE PLAN, READ IN FIVE STEPS ================= -->
   <section id="plan" role="tabpanel" aria-labelledby="tab-plan">
     <div class="head">
       <div class="label">01 / The plan</div>
       <h1 id="plan-title"></h1>
+      <p class="note">Read the five steps below, then approve or reject at the end. The auction closes at noon.</p>
     </div>
 
     <article class="card" id="plan-card">
-      <div class="summary">
-        <div>
-          <div class="row"><span class="label">Proposal</span><span id="plan-chip"></span></div>
-          <h2 class="action" id="plan-name"></h2>
-          <div class="plan" id="plan-windows"></div>
-          <div class="row"><span class="label">Expected if the forecast holds</span><span class="money" id="plan-expected"></span></div>
+
+      <!-- 1. what the model proposes -->
+      <div class="step">
+        <span class="label">1 · What the model proposes</span>
+        <div class="row">
+          <span class="action" id="plan-name"></span>
+          <span id="plan-chip"></span>
         </div>
-        <aside class="decide" id="decide" aria-live="polite"></aside>
+        <div class="plan" id="plan-windows"></div>
+        <p class="why muted" id="plan-why"></p>
       </div>
 
-      <div class="legend">
-        <span><i style="background:var(--brand-accent);height:3px"></i>Forecast</span>
-        <span><i style="background:var(--brand-band)"></i>Likely range</span>
-        <span id="legend-real" hidden><i style="background:var(--ramp-2)"></i>Actual price</span>
+      <!-- 2. what it is worth, worst to best -->
+      <div class="step">
+        <span class="label">2 · What it is worth</span>
+        <div class="worth">
+          <span class="money" id="plan-expected"></span>
+          <span class="muted">expected if the forecast holds</span>
+        </div>
+        <div class="range">
+          <div class="bar" id="plan-bar"></div>
+          <div class="ends" id="plan-ends"></div>
+        </div>
       </div>
-      <div class="chart-wrap">
-        <svg class="chart" id="price-chart" viewBox="0 0 960 280" role="img" aria-label="Tomorrow's forecast price, its likely range, and the plan's charge and sell windows"></svg>
-        <div class="tip" id="price-tip"></div>
+
+      <!-- 3. the prices it counts on -->
+      <div class="step">
+        <span class="label">3 · The prices it counts on</span>
+        <div class="legend">
+          <span><i style="background:var(--brand-accent);height:3px"></i>Forecast for tomorrow</span>
+          <span><i style="background:var(--brand-band)"></i>Likely range</span>
+          <span><i style="background:var(--brand-muted);height:2px"></i>Yesterday, actual</span>
+          <span id="legend-real" hidden><i style="background:var(--ramp-2)"></i>Tomorrow, actual</span>
+        </div>
+        <div class="chart-wrap">
+          <svg class="chart" id="price-chart" viewBox="0 0 960 280" role="img" aria-label="Tomorrow's forecast price with its likely range, yesterday's actual price, and the plan's charge and sell windows"></svg>
+          <div class="tip" id="price-tip"></div>
+        </div>
+        <p class="caption" id="chart-caption"></p>
       </div>
+
+      <!-- 4. what else was on the table -->
+      <div class="step">
+        <span class="label">4 · The plans it was chosen over</span>
+        <table>
+          <thead><tr><th>Plan</th><th>Windows</th><th class="r">Expected</th><th class="r">Worst case</th></tr></thead>
+          <tbody id="alternatives"></tbody>
+        </table>
+      </div>
+
+      <!-- 5. decide -->
+      <div class="step">
+        <span class="label">5 · Your decision</span>
+        <p class="trust" id="plan-trust"></p>
+        <div class="decide" id="decide" aria-live="polite"></div>
+        <p class="provenance" id="plan-provenance"></p>
+      </div>
+
     </article>
-
-    <details class="alts">
-      <summary class="label">Other plans</summary>
-      <table id="alternatives"><tbody></tbody></table>
-    </details>
   </section>
 
   <!-- ================= TRACK RECORD ================= -->
@@ -178,14 +231,16 @@
     </div>
 
     <article class="card">
-      <p class="note" id="record-note"></p>
-      <div class="legend">
-        <span><i style="background:var(--brand-border)"></i>Best possible</span>
-        <span><i style="background:var(--brand-good)"></i>Simple routine</span>
-      </div>
-      <div class="chart-wrap">
-        <svg class="chart" id="daily-chart" viewBox="0 0 960 220" role="img" aria-label="Euros earned per day by the simple routine and the best possible result"></svg>
-        <div class="tip" id="daily-tip"></div>
+      <div class="step">
+        <p class="note" id="record-note"></p>
+        <div class="legend">
+          <span><i style="background:var(--brand-border)"></i>Best possible</span>
+          <span><i style="background:var(--brand-good)"></i>Simple routine</span>
+        </div>
+        <div class="chart-wrap">
+          <svg class="chart" id="daily-chart" viewBox="0 0 960 220" role="img" aria-label="Euros earned per day by the simple routine and the best possible result"></svg>
+          <div class="tip" id="daily-tip"></div>
+        </div>
       </div>
     </article>
   </section>
@@ -194,8 +249,8 @@
 <script src="demo-data.js"></script>
 <script>
 const D = window.DEMO;
-const F = D.forecast, REAL = D.real, N = 96;
-const NAMES = { full: "Full cycle", half: "Half cycle", two: "Two cycles", hold: "Hold" };
+const F = D.forecast, REAL = D.real, YESTERDAY = D.yesterday, N = 96;
+const NAMES = { full: "Full cycle", half: "Half cycle", two: "Two cycles", hold: "Do nothing" };
 const CHOSEN = "full"; // the planner's pick in this replay; the backend sends it
 const A = D.actions, plan = A[CHOSEN];
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -206,7 +261,11 @@ const hhmm = (q) => `${String(Math.floor(q / 4)).padStart(2, "0")}:${String((q %
 const eur = (v) => (v < -0.5 ? "−" : "") + "€" + Math.abs(Math.round(v)).toLocaleString("en-US");
 const mwh = (v) => Math.round(v).toLocaleString("en-US");
 const day = (iso, opts) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opts);
-const windowsHtml = (w) => w.length ? w.map((x) => `<span class="window ${x.kind}">${x.kind === "charge" ? "CHARGE" : "SELL"} ${hhmm(x.start)}</span>`).join("") : `<span class="muted">Battery stays idle</span>`;
+const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+const winAvg = (w) => avg(F.p50.slice(w.start, w.start + w.len));
+const windowsHtml = (w) => w.length
+  ? w.map((x) => `<span class="window ${x.kind}">${x.kind === "charge" ? "CHARGE" : "SELL"} ${hhmm(x.start)}–${hhmm(x.start + x.len)}</span>`).join("")
+  : `<span class="muted">The battery stays idle</span>`;
 const svgEl = (tag, attrs, text) => {
   const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -222,54 +281,43 @@ tabs.forEach((t, i) => {
 });
 function select(i) {
   tabs.forEach((t, j) => { t.setAttribute("aria-selected", i === j); t.tabIndex = i === j ? 0 : -1; $("#" + t.getAttribute("aria-controls")).hidden = i !== j; });
+  window.scrollTo(0, 0);
 }
 
-// ---------- plan: the proposal card ----------
+// ---------- 1. what the model proposes ----------
 const flagged = plan.low < 0; // the risk checker's flag: the plan can lose money
 $("#plan-title").textContent = day(D.deliveryDay, { weekday: "long", day: "numeric", month: "long" });
 $("#plan-name").textContent = NAMES[CHOSEN];
 $("#plan-windows").innerHTML = windowsHtml(plan.windows);
-$("#plan-expected").textContent = eur(plan.mid);
-$("#plan-expected").classList.add(plan.mid < 0 ? "bad" : "good");
 $("#plan-chip").innerHTML = flagged ? `<span class="chip warn">Can lose money</span>` : `<span class="chip good">Critic: passes</span>`;
 $("#plan-card").classList.toggle("flagged", flagged);
 
-// ---------- decision: a flagged proposal keeps both buttons, the person decides ----------
-let decision = null, revealed = false;
-function renderDecide() {
-  const box = $("#decide");
-  if (!decision) {
-    box.innerHTML = `${flagged ? `<label class="ack"><input type="checkbox" id="ack"><span>I accept that this plan <b>can lose ${eur(-plan.low)}</b></span></label>` : ""}
-      <div class="buttons"><button class="btn primary" id="approve" ${flagged ? "disabled" : ""}>Approve</button><button class="btn" id="reject">Reject</button></div>`;
-    if (flagged) $("#ack").addEventListener("change", (e) => ($("#approve").disabled = !e.target.checked));
-    $("#approve").addEventListener("click", () => decide("approved"));
-    $("#reject").addEventListener("click", () => decide("rejected"));
-    return;
-  }
-  if (!revealed) {
-    box.innerHTML = `<p class="status">${decision === "approved" ? "Approved" : "Rejected"}</p>
-      <div class="buttons"><button class="btn" id="undo">Undo</button><button class="btn primary" id="reveal">Show the result</button></div>`;
-    $("#undo").addEventListener("click", () => { decision = null; renderDecide(); });
-    $("#reveal").addEventListener("click", reveal);
-    return;
-  }
-  const perfect = D.backtest.find((r) => r.day === D.deliveryDay).perfect;
-  const won = decision === "approved" ? plan.real : 0;
-  box.innerHTML = `<div class="outcome enter" id="outcome">
-      <span class="label">${decision === "approved" ? "Earned" : "Held"}</span>
-      <div class="money ${won < 0 ? "bad" : "good"}">${eur(won)}</div>
-      <p class="muted">${decision === "approved" ? `Best possible: ${eur(perfect)}` : `The plan would have made ${eur(plan.real)}`}</p>
-    </div>`;
-  requestAnimationFrame(() => requestAnimationFrame(() => $("#outcome").classList.remove("enter")));
-}
-function decide(d) { decision = d; renderDecide(); }
-renderDecide();
+// the reason, worked out from the forecast itself, so it is never a placeholder
+const chargeW = plan.windows.find((w) => w.kind === "charge"), sellW = plan.windows.find((w) => w.kind === "sell");
+$("#plan-why").textContent = chargeW && sellW
+  ? `It fills the battery while the forecast is near its cheapest, about ${mwh(winAvg(chargeW))} €/MWh, and empties it into the evening, about ${mwh(winAvg(sellW))} €/MWh. The gap between the two is where the money is.`
+  : `No trade: the forecast never moves enough to cover the round trip.`;
 
-// ---------- price chart: the forecast is a line over its band; the actual price, once known, is columns ----------
+// ---------- 2. what it is worth, worst to best ----------
+$("#plan-expected").textContent = eur(plan.mid);
+$("#plan-expected").classList.add(plan.mid < 0 ? "bad" : "good");
+(() => {
+  const lo = Math.min(0, plan.low), hi = Math.max(0, plan.high), span = hi - lo || 1;
+  const pc = (v) => ((v - lo) / span) * 100;
+  $("#plan-bar").innerHTML =
+    `<span class="loss" style="left:0;width:${pc(0)}%"></span>` +
+    `<span class="gain" style="left:${pc(0)}%;width:${100 - pc(0)}%"></span>` +
+    `<span class="zero" style="left:${pc(0)}%"></span>` +
+    `<span class="mark" style="left:${pc(plan.mid)}%"></span>`;
+  $("#plan-ends").innerHTML =
+    `<span>Worst case <b>${eur(plan.low)}</b></span><span>Best case <b>${eur(plan.high)}</b></span>`;
+})();
+
+// ---------- 3. the prices it counts on ----------
 const W = 960, H = 280, M = { l: 8, r: 8, t: 22, b: 28 };
 const px = (i) => M.l + (i / N) * (W - M.l - M.r);
-let yMax = nice(Math.max(...F.p90));
-const yMin = Math.min(0, Math.floor(Math.min(...F.p10, ...REAL) / 50) * 50);
+let yMax = nice(Math.max(...F.p90, ...YESTERDAY));
+const yMin = Math.min(0, Math.floor(Math.min(...F.p10, ...REAL, ...YESTERDAY) / 50) * 50);
 const py = (v) => M.t + (1 - (v - yMin) / (yMax - yMin)) * (H - M.t - M.b);
 function nice(v) { const s = v > 600 ? 200 : v > 250 ? 100 : 50; return Math.ceil((v * 1.08) / s) * s; }
 const line = (a) => a.map((v, i) => `${i ? "L" : "M"}${px(i + 0.5).toFixed(1)} ${py(v).toFixed(1)}`).join("");
@@ -277,6 +325,9 @@ const band = (lo, hi) => line(hi) + hi.map((_, i) => `L${px(N - i - 0.5).toFixed
 const LOW = Math.min(...REAL), HIGH = Math.max(...REAL);
 const bin = (v) => Math.min(Math.floor(((v - LOW) / (HIGH - LOW)) * 5), 4); // cheap to dear, five steps
 const svg = $("#price-chart");
+
+$("#chart-caption").textContent =
+  `Yesterday's actual price is drawn faint, so the shape of the forecast can be judged against a day that is already known.`;
 
 function drawPrice() {
   svg.replaceChildren();
@@ -295,20 +346,13 @@ function drawPrice() {
   }
   svg.append(svgEl("line", { x1: M.l, x2: W - M.r, y1: py(0) + 1, y2: py(0) + 1, stroke: "var(--brand-border)", "stroke-width": 2 }));
   for (let h = 0; h <= 24; h += 6) svg.append(svgEl("text", { x: px(h * 4), y: H - 6, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle" }, `${String(h).padStart(2, "0")}:00`));
+  svg.append(svgEl("path", { d: line(YESTERDAY), fill: "none", stroke: "var(--brand-muted)", "stroke-width": 1.5, "stroke-dasharray": "4 4", opacity: 0.7 }));
   svg.append(svgEl("path", { d: band(F.p10, F.p90), fill: "var(--brand-band)" }));
   svg.append(svgEl("path", { d: line(F.p50), fill: "none", stroke: "var(--brand-accent)", "stroke-width": 2.5, "stroke-linejoin": "round" }));
   svg.append(svgEl("line", { id: "hover-rule", y1: M.t, y2: H - M.b, stroke: "var(--brand-muted)", visibility: "hidden" }));
 }
-drawPrice();
 
 // hover readout: follows the pointer, so no animation
-hover(svg, $("#price-tip"), W, (x) => {
-  const i = Math.max(0, Math.min(N - 1, Math.floor(((x - M.l) / (W - M.l - M.r)) * N)));
-  const r = $("#hover-rule");
-  r.setAttribute("x1", px(i + 0.5)); r.setAttribute("x2", px(i + 0.5)); r.setAttribute("visibility", "visible");
-  return { x: px(i + 0.5), html: `${hhmm(i)} · ${mwh(F.p50[i])} €/MWh${revealed ? ` · actual ${mwh(REAL[i])}` : ""}` };
-}, () => $("#hover-rule")?.setAttribute("visibility", "hidden"));
-
 function hover(s, tip, vw, at, leave) {
   s.addEventListener("pointermove", (e) => {
     const b = s.getBoundingClientRect(), k = vw / b.width;
@@ -322,11 +366,70 @@ function hover(s, tip, vw, at, leave) {
   s.addEventListener("pointerleave", () => { tip.classList.remove("on"); leave?.(); });
 }
 
+hover(svg, $("#price-tip"), W, (x) => {
+  const i = Math.max(0, Math.min(N - 1, Math.floor(((x - M.l) / (W - M.l - M.r)) * N)));
+  const r = $("#hover-rule");
+  r.setAttribute("x1", px(i + 0.5)); r.setAttribute("x2", px(i + 0.5)); r.setAttribute("visibility", "visible");
+  return { x: px(i + 0.5), html: `${hhmm(i)} · forecast ${mwh(F.p50[i])} €/MWh · yesterday ${mwh(YESTERDAY[i])}${revealed ? ` · actual ${mwh(REAL[i])}` : ""}` };
+}, () => $("#hover-rule")?.setAttribute("visibility", "hidden"));
+
+// ---------- 4. the plans it was chosen over ----------
+$("#alternatives").innerHTML = ["full", "two", "half", "hold"].map((k) => {
+  const a = A[k];
+  return `<tr class="${k === CHOSEN ? "chosen" : ""}">
+    <td>${NAMES[k]}${k === CHOSEN ? ` <span class="chip muted">Chosen</span>` : ""}</td>
+    <td><div class="plan" style="margin:0">${windowsHtml(a.windows || [])}</div></td>
+    <td class="r">${eur(a.mid)}</td>
+    <td class="r" style="color:var(--brand-${a.low < 0 ? "bad" : "muted"})">${eur(a.low)}</td>
+  </tr>`;
+}).join("");
+
+// ---------- 5. the decision, after the evidence ----------
+const B = D.backtest, sum = (k) => B.reduce((s, r) => s + r[k], 0);
+const share = Math.round((sum("naive") / sum("perfect")) * 100);
+$("#plan-trust").innerHTML = `Over the last ${B.length} days this desk earned <b>${share}%</b> of what a perfect forecast would have earned. ` +
+  `<a href="#" id="to-record">See the day by day</a>.`;
+$("#plan-provenance").textContent =
+  `Forecast from ${D.model}, ${D.contextPoints.toLocaleString("en-US")} points of context, made on ` +
+  `${day(D.asOf.slice(0, 10), { day: "numeric", month: "long" })} at ${D.asOf.slice(11, 16)}.`;
+$("#to-record").addEventListener("click", (e) => { e.preventDefault(); select(1); });
+
+let decision = null, revealed = false;
+function renderDecide() {
+  const box = $("#decide");
+  if (!decision) {
+    box.innerHTML = `${flagged ? `<label class="ack"><input type="checkbox" id="ack"><span>I have read the five steps and accept that this plan <b>can lose ${eur(-plan.low)}</b></span></label>` : ""}
+      <div class="buttons"><button class="btn primary" id="approve" ${flagged ? "disabled" : ""}>Approve</button><button class="btn" id="reject">Reject</button></div>`;
+    if (flagged) $("#ack").addEventListener("change", (e) => ($("#approve").disabled = !e.target.checked));
+    $("#approve").addEventListener("click", () => decide("approved"));
+    $("#reject").addEventListener("click", () => decide("rejected"));
+    return;
+  }
+  if (!revealed) {
+    box.innerHTML = `<p class="status">${decision === "approved" ? "Approved" : "Rejected"}</p>
+      <div class="buttons"><button class="btn" id="undo">Undo</button><button class="btn primary" id="reveal">Show the result</button></div>`;
+    $("#undo").addEventListener("click", () => { decision = null; renderDecide(); });
+    $("#reveal").addEventListener("click", reveal);
+    return;
+  }
+  const perfect = B.find((r) => r.day === D.deliveryDay).perfect;
+  const won = decision === "approved" ? plan.real : 0;
+  box.innerHTML = `<div class="outcome enter" id="outcome">
+      <span class="label">${decision === "approved" ? "Earned" : "Held"}</span>
+      <div class="money ${won < 0 ? "bad" : "good"}">${eur(won)}</div>
+      <p class="muted">${decision === "approved" ? `Best possible: ${eur(perfect)}` : `The plan would have made ${eur(plan.real)}`}</p>
+    </div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => $("#outcome").classList.remove("enter")));
+}
+function decide(d) { decision = d; renderDecide(); }
+drawPrice();
+renderDecide();
+
 // ---------- reveal: rescale the axis, then raise the actual prices, then the result ----------
 function reveal() {
   revealed = true;
   $("#legend-real").hidden = false;
-  const from = yMax, to = nice(Math.max(...F.p90, ...REAL));
+  const from = yMax, to = nice(Math.max(...F.p90, ...REAL, ...YESTERDAY));
   if (reduceMotion) { yMax = to; drawPrice(); renderDecide(); return; }
   $("#reveal").disabled = true;
   const t0 = performance.now(), dur = 450;
@@ -342,17 +445,8 @@ function reveal() {
   })(t0);
 }
 
-// ---------- other plans: name, windows, expected figure ----------
-$("#alternatives tbody").innerHTML = Object.keys(A).filter((k) => k !== CHOSEN).map((k) => {
-  const a = A[k];
-  return `<tr><td><b>${NAMES[k]}</b>${a.low < 0 ? `<span class="chip warn">Can lose money</span>` : ""}</td>
-    <td><div class="plan" style="margin:0">${windowsHtml(a.windows)}</div></td><td class="r" style="color:var(--brand-${a.mid < 0 ? "bad" : "good"})">${eur(a.mid)}</td></tr>`;
-}).join("");
-
-// ---------- track record: one figure in the title, one chart ----------
+// ---------- track record ----------
 (() => {
-  const B = D.backtest, sum = (k) => B.reduce((s, r) => s + r[k], 0);
-  const share = Math.round((sum("naive") / sum("perfect")) * 100);
   $("#record-title").textContent = `${share}% of the best possible`;
   $("#record-note").textContent = `Over the last ${B.length} days, with a simple charge-at-night, sell-in-the-evening routine.`;
 

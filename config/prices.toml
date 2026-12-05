@@ -1,0 +1,8 @@
+# What a call to the language model costs, in US dollars per million tokens. Used to put a cost on each
+# generation in Langfuse, and so on each run. This is not the decision cost table: that is costs.toml.
+# Source: third-party price lists read on Saturday 5 December 2026, after the launch sale ended.
+# Confirm against https://mistral.ai/pricing/api; a model missing here is traced with tokens and no cost.
+
+[mistral-large-4]
+input_per_mtok = 1.36
+output_per_mtok = 4.18

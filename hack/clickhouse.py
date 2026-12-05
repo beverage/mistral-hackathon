@@ -1,4 +1,7 @@
-"""The one way this project talks to ClickHouse: SQL over HTTP to port 8125."""
+"""The one way this project talks to ClickHouse: SQL over HTTP to port 8125, or to ClickHouse Cloud.
+
+For Cloud, set in .env: CLICKHOUSE_URL (https://<host>:8443), CLICKHOUSE_USER and CLICKHOUSE_PASSWORD.
+"""
 import json
 import os
 import urllib.error
@@ -11,6 +14,10 @@ URL = os.environ.get("CLICKHOUSE_URL", "http://127.0.0.1:8125")
 # point this at a scratch database. The series themselves are always in `hack`.
 DB = os.environ.get("HACK_DB", "hack")
 
+# Sent only when set: the local server needs none.
+AUTH = {k: v for k, v in (("X-ClickHouse-User", os.environ.get("CLICKHOUSE_USER")),
+                          ("X-ClickHouse-Key", os.environ.get("CLICKHOUSE_PASSWORD"))) if v}
+
 
 def run(sql: str, params: dict | None = None, data: bytes | None = None, timeout_s: int = 30) -> str:
     """Run one statement and return the response text.
@@ -22,7 +29,8 @@ def run(sql: str, params: dict | None = None, data: bytes | None = None, timeout
     body = sql.encode()
     if data is not None:
         query["query"], body = sql, data
-    request = urllib.request.Request(URL + "/?" + urllib.parse.urlencode(query), data=body, method="POST")
+    request = urllib.request.Request(URL + "/?" + urllib.parse.urlencode(query), data=body, method="POST",
+                                     headers=AUTH)
     try:
         with urllib.request.urlopen(request, timeout=timeout_s) as response:
             return response.read().decode()

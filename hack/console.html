@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The approval console</title>
+<!-- Every colour, the font and the radius come from brand/ (seam 6). Nothing here declares one. -->
+<link rel="stylesheet" href="/brand/fonts.css">
+<link rel="stylesheet" href="/brand/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 40px 80px; background: var(--brand-bg); color: var(--brand-text);
+    font-family: var(--brand-font); font-size: 16px; line-height: 1.5;
+  }
+  main { max-width: 1040px; margin: 0 auto; }
+  .label { font-size: 13px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--brand-muted); }
+  header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
+  h1 { margin: 8px 0 0; font-size: 38px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
+  .lead { color: var(--brand-muted); margin: 10px 0 0; max-width: 68ch; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+
+  .card { border: 1px solid var(--brand-border); border-radius: var(--brand-radius);
+    background: var(--brand-surface); padding: 20px 22px; margin-bottom: 20px; }
+  .card.concern { border-color: var(--brand-warn); }
+  .card.decided { border-color: var(--brand-good); }
+  .card.gone { border-color: var(--brand-bad); }
+  .hidden { display: none; }
+
+  .banner { border: 1px solid var(--brand-bad); border-radius: var(--brand-radius); padding: 12px 16px;
+    margin-bottom: 20px; background: var(--brand-surface); }
+  .banner.quiet { border-color: var(--brand-border); color: var(--brand-muted); }
+
+  .day { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+  .action { color: var(--brand-text); margin: 6px 0 0; }
+  .meta { color: var(--brand-muted); font-size: 14px; margin: 4px 0 0; }
+
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart text { font-family: var(--brand-font); font-size: 12px; fill: var(--brand-muted); }
+  .band { fill: var(--brand-band); }
+  .median { fill: none; stroke: var(--brand-accent); stroke-width: 2; }
+  .shade { fill: var(--brand-band); stroke: var(--brand-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+  .axis { stroke: var(--brand-border); stroke-width: 1; }
+  .key { display: flex; gap: 20px; flex-wrap: wrap; color: var(--brand-muted); font-size: 13px; margin-top: 10px; }
+  .swatch { display: inline-block; width: 22px; height: 8px; vertical-align: 1px; margin-right: 6px;
+    border-radius: var(--brand-radius); }
+  .swatch.band { background: var(--brand-band); }
+  .swatch.line { background: var(--brand-accent); height: 3px; vertical-align: 4px; }
+  .swatch.window { background: var(--brand-band); border: 1px dashed var(--brand-muted); height: 12px;
+    vertical-align: -1px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--brand-muted); font-weight: 600; padding: 0 10px 8px 0; }
+  th.num, td.num { text-align: right; padding-right: 0; padding-left: 14px; font-variant-numeric: tabular-nums; }
+  td { padding: 9px 10px 9px 0; border-top: 1px solid var(--brand-border); }
+  tr.proposed td { font-weight: 650; }
+  tr.proposed td:first-child::before { content: "\2192\00a0"; color: var(--brand-accent); }
+  td.loses { color: var(--brand-bad); }
+
+  .verdict { font-weight: 650; }
+  .verdict.concern { color: var(--brand-warn); }
+  .verdict.agree { color: var(--brand-good); }
+
+  label { display: block; font-size: 13px; color: var(--brand-muted); margin-bottom: 6px; }
+  input, textarea {
+    width: 100%; font-family: var(--brand-font); font-size: 16px; color: var(--brand-text);
+    background: var(--brand-bg); border: 1px solid var(--brand-border); border-radius: var(--brand-radius);
+    padding: 10px 12px;
+  }
+  input:focus, textarea:focus { outline: 2px solid var(--brand-accent); outline-offset: 1px; }
+  .fields { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-bottom: 16px; }
+  .buttons { display: flex; gap: 12px; align-items: center; }
+  button {
+    font-family: var(--brand-font); font-size: 16px; font-weight: 600; padding: 11px 22px;
+    border-radius: var(--brand-radius); border: 1px solid var(--brand-border);
+    background: var(--brand-surface); color: var(--brand-text); cursor: pointer;
+  }
+  button.approve { border-color: var(--brand-good); }
+  button.reject { border-color: var(--brand-bad); }
+  button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  button[disabled] { color: var(--brand-muted); cursor: default; }
+  .dry-run { margin: 10px 0 0; }
+  a { color: var(--brand-accent); }
+  ul.pending { list-style: none; margin: 0; padding: 0; }
+  ul.pending li { border-top: 1px solid var(--brand-border); padding: 10px 0; }
+  ul.pending li:first-child { border-top: 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="label">04 / The approval</div>
+      <h1>The approval console</h1>
+      <p class="lead">What the battery will be told to do tomorrow, and how sure the forecast is.
+        A person decides; no agent can. An approval is written as a dry run, and no order leaves this laptop.
+        <span id="clock"></span></p>
+    </div>
+    <img src="/brand/logo.svg" alt="Cheap to dear, in five blocks" width="104" height="16">
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+  <div id="empty" class="card hidden"><h2>Nothing pending</h2>
+    <p class="meta">Nothing to decide. A run of the agent puts a proposal here.</p></div>
+
+  <section id="list" class="card hidden">
+    <h2>Pending proposals</h2>
+    <ul class="pending" id="pending-list"></ul>
+  </section>
+
+  <section id="detail" class="hidden"></section>
+</main>
+
+<script>
+"use strict";
+const BERLIN = "Europe/Berlin";
+const CASES = ["median", "low", "high"];
+let proposals = [];
+
+document.getElementById("clock").textContent = "Every time on this page is Berlin time.";
+
+const at = (ts) => new Date(ts.replace(" ", "T") + "Z");
+const clock = (ts) => at(ts).toLocaleTimeString("en-GB",
+  { hour: "2-digit", minute: "2-digit", timeZone: BERLIN });
+const stamp = (ts) => at(ts).toLocaleString("en-GB",
+  { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: BERLIN });
+const euros = (v) => (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toLocaleString("en-GB") + " EUR";
+const text = (s) => String(s === null || s === undefined ? "" : s);
+
+function say(message, quiet) {
+  const banner = document.getElementById("banner");
+  banner.textContent = message;
+  banner.className = "banner" + (quiet ? " quiet" : "");
+}
+function hush() { document.getElementById("banner").className = "banner hidden"; }
+
+function show(id, on) { document.getElementById(id).classList.toggle("hidden", !on); }
+
+// ---------------------------------------------------------------- the chart
+
+function chart(steps, windows) {
+  if (!steps || !steps.length) return "";
+  const W = 960, H = 260, L = 46, R = 12, T = 14, B = 26;
+  const lows = steps.map((s) => s.q10), highs = steps.map((s) => s.q90);
+  const lo = Math.min(...lows), hi = Math.max(...highs);
+  const pad = (hi - lo) * 0.08 || 1;
+  const first = at(steps[0].ts).getTime(), last = at(steps[steps.length - 1].ts).getTime();
+  const x = (ts) => L + (at(ts).getTime() - first) / (last - first || 1) * (W - L - R);
+  const y = (v) => T + (hi + pad - v) / (hi - lo + 2 * pad) * (H - T - B);
+
+  const band = steps.map((s) => `${x(s.ts).toFixed(1)},${y(s.q90).toFixed(1)}`)
+    .concat(steps.slice().reverse().map((s) => `${x(s.ts).toFixed(1)},${y(s.q10).toFixed(1)}`)).join(" ");
+  const median = steps.map((s) => `${x(s.ts).toFixed(1)},${y(s.median).toFixed(1)}`).join(" ");
+
+  let shades = "";
+  for (const name of ["charge", "discharge"]) {
+    const w = (windows || {})[name];
+    if (!w) continue;
+    const from = x(w[0]), to = x(w[1]);
+    shades += `<rect class="shade" x="${from.toFixed(1)}" y="${T}" width="${(to - from).toFixed(1)}"`
+      + ` height="${H - T - B}"></rect>`
+      + `<text x="${((from + to) / 2).toFixed(1)}" y="${T + 14}" text-anchor="middle">`
+      + `${name === "charge" ? "charge" : "sell"} ${clock(w[0])}–${clock(w[1])}</text>`;
+  }
+
+  let ticks = "";
+  for (const s of steps) {
+    const minutes = at(s.ts).getUTCMinutes();
+    const hour = Number(clock(s.ts).slice(0, 2));
+    if (minutes === 0 && hour % 3 === 0) {
+      ticks += `<text x="${x(s.ts).toFixed(1)}" y="${H - 8}" text-anchor="middle">${clock(s.ts)}</text>`;
+    }
+  }
+  let grid = "";
+  for (const v of [lo, (lo + hi) / 2, hi]) {
+    grid += `<line class="axis" x1="${L}" y1="${y(v).toFixed(1)}" x2="${W - R}" y2="${y(v).toFixed(1)}"></line>`
+      + `<text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img"
+      aria-label="The day's forecast price in euros per megawatt hour, with its q10 to q90 band">
+    ${grid}${shades}
+    <polygon class="band" points="${band}"></polygon>
+    <polyline class="median" points="${median}"></polyline>
+    ${ticks}
+    <text x="${L - 8}" y="${T + 4}" text-anchor="end">EUR/MWh</text>
+  </svg>
+  <div class="key">
+    <span><span class="swatch line"></span>the median forecast</span>
+    <span><span class="swatch band"></span>q10 to q90: where the price lands 8 times out of 10</span>
+    <span><span class="swatch window"></span>the action's two windows</span>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- the proposal
+
+function render(p) {
+  const forecast = p.forecast || {};
+  const actions = forecast.actions || [];
+  const proposed = actions.find((a) => a.id === p.action_id) || {};
+  const review = p.review;
+  const decided = p.status !== "pending";
+
+  const rows = actions.map((a) => `<tr class="${a.id === p.action_id ? "proposed" : ""}">
+      <td>${text(a.id)}</td>
+      <td class="meta">${text(a.description)}</td>
+      ${CASES.map((c) => `<td class="num ${a[c] < 0 ? "loses" : ""}">${euros(a[c])}</td>`).join("")}
+    </tr>`).join("");
+
+  const concern = review && review.verdict === "concern";
+  const flag = review
+    ? `<div class="card ${concern ? "concern" : ""}">
+        <h2>The risk checker</h2>
+        <p><span class="verdict ${text(review.verdict)}">${concern ? "Concern" : "Agrees"}</span>
+          · <span class="meta">${text(review.reviewer)}</span></p>
+        <p>${text(review.note)}</p>
+        <p class="meta">A verdict is shown and blocks nothing. The person decides.</p>
+      </div>`
+    : `<div class="card"><h2>The risk checker</h2>
+        <p class="meta">No review yet. This proposal has not been checked.</p></div>`;
+
+  const after = decided
+    ? `<div class="card decided">
+        <h2>Decided</h2>
+        <p>${p.decision ? `${text(p.decision.decision) === "approved" ? "Approved" : "Rejected"}
+          by ${text(p.decision.decided_by)}, ${stamp(p.decision.decided_at)} Berlin` : text(p.status)}</p>
+        ${p.decision && p.decision.note ? `<p class="meta">${text(p.decision.note)}</p>` : ""}
+        ${p.execution ? `<p class="dry-run">${text(p.execution.message)}</p>`
+          : `<p class="dry-run meta">Nothing was run and nothing was logged.</p>`}
+        <p class="meta">A decision is final: there is no undo.</p>
+        <p><a href="#" id="back">Back to the pending list</a></p>
+      </div>`
+    : `<div class="card">
+        <h2>Your decision</h2>
+        <div class="fields">
+          <div><label for="who">Your name</label><input id="who" autocomplete="off"></div>
+          <div><label for="note">A note, if you want</label><input id="note" autocomplete="off"></div>
+        </div>
+        <div class="buttons">
+          <button type="button" class="approve" id="approve">Approve</button>
+          <button type="button" class="reject" id="reject">Reject</button>
+          <span class="meta">Approving writes a dry run. No order is sent.</span>
+        </div>
+      </div>`;
+
+  document.getElementById("detail").innerHTML = `
+    <div class="card ${concern ? "concern" : ""}">
+      <p class="label">Delivery day · ${text(forecast.series || p.series)}</p>
+      <p class="day">${text(forecast.day || "")}</p>
+      <p class="action">${text(proposed.description || p.action_id)}</p>
+      <p class="meta">${text(p.proposal_id)} · from ${text(p.proposed_by)} ·
+        forecast as of ${text(p.asof)} UTC</p>
+    </div>
+    ${concern ? flag : ""}
+    <div class="card"><h2>The day as forecast</h2>${chart(forecast.steps, p.windows)}</div>
+    <div class="card"><h2>What each action earns</h2>
+      <table><thead><tr><th>Action</th><th>What it does</th>
+        <th class="num">Median</th><th class="num">Low</th><th class="num">High</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      <p class="meta">Euros for one day. The low case charges at the high end of the band and sells at the
+        low end; the high case is the other way round.</p>
+    </div>
+    <div class="card"><h2>Why the planner proposed it</h2>
+      <p>${text(p.reason)}</p>
+      ${p.trace_url ? `<p class="meta"><a href="${text(p.trace_url)}" target="_blank"
+        rel="noreferrer">Open the run's trace</a></p>` : `<p class="meta">No trace for this proposal.</p>`}
+    </div>
+    ${concern ? "" : flag}
+    ${after}`;
+
+  show("detail", true);
+  if (decided) {
+    document.getElementById("back").addEventListener("click", (event) => {
+      event.preventDefault();
+      load();
+    });
+    return;
+  }
+  const who = document.getElementById("who");
+  document.getElementById("approve").addEventListener("click", () => decide(p.proposal_id, "approved"));
+  document.getElementById("reject").addEventListener("click", () => decide(p.proposal_id, "rejected"));
+  who.focus();  // the focus starts here, never on Approve
+}
+
+function list() {
+  document.getElementById("pending-list").innerHTML = proposals.map((p) => `<li>
+      <a href="#" data-id="${text(p.proposal_id)}">${text((p.forecast || {}).day || p.series)} ·
+        ${text(p.action_id)}</a>
+      ${p.review && p.review.verdict === "concern"
+        ? ` <span class="verdict concern">concern</span>` : ""}
+      <div class="meta">${text(p.reason).slice(0, 110)}</div>
+    </li>`).join("");
+  for (const link of document.querySelectorAll("#pending-list a")) {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      render(proposals.find((p) => p.proposal_id === link.dataset.id));
+    });
+  }
+}
+
+// ---------------------------------------------------------------- talking to the store
+
+async function decide(id, verdict) {
+  hush();
+  const who = document.getElementById("who").value.trim();
+  if (!who) {
+    say("Your name is needed.");
+    document.getElementById("who").focus();
+    return;
+  }
+  for (const button of document.querySelectorAll("#approve, #reject")) button.disabled = true;
+  let answer;
+  try {
+    answer = await fetch(`/api/proposals/${id}/decision`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision: verdict, decided_by: who,
+                             note: document.getElementById("note").value }),
+    });
+  } catch (error) {
+    say("The store is not reachable. Nothing was decided. Try again.");
+    for (const button of document.querySelectorAll("#approve, #reject")) button.disabled = false;
+    return;
+  }
+  const body = await answer.json().catch(() => ({}));
+  if (answer.ok) {
+    render(body);
+    return;
+  }
+  if (answer.status === 409) {
+    say("Someone decided this one first. It cannot be decided twice.");
+    const again = await fetch(`/api/proposals/${id}`);
+    if (again.ok) render(await again.json());
+    return;
+  }
+  say(answer.status === 503 ? "The store is not reachable. Nothing was decided. Try again."
+                            : text(body.error) || "Nothing was decided. Try again.");
+  for (const button of document.querySelectorAll("#approve, #reject")) button.disabled = false;
+}
+
+async function load() {
+  hush();
+  show("detail", false);
+  let answer;
+  try {
+    answer = await fetch("/api/proposals");
+  } catch (error) {
+    say("The store is not reachable. Nothing was decided. Try again.");
+    return;
+  }
+  if (!answer.ok) {
+    say("The store is not reachable. Nothing was decided. Try again.");
+    return;
+  }
+  proposals = await answer.json();
+  show("empty", proposals.length === 0);
+  show("list", proposals.length > 1);
+  if (proposals.length > 1) list();
+  if (proposals.length === 1) render(proposals[0]);  // the only one opens by itself
+}
+
+load();
+</script>
+</body>
+</html>

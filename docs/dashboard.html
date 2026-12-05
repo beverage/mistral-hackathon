@@ -1,0 +1,268 @@
+<!doctype html>
+<!-- Who does what, one card per person, read top to bottom. Hand-written from AGENTS.md,
+     docs/spec/verticals/, docs/handback.md and the log on main. Edit the HTML to update it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahead of Time — who does what</title>
+<link rel="stylesheet" href="../brand/fonts.css">
+<link rel="stylesheet" href="../brand/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 96px;
+    background: var(--brand-bg); color: var(--brand-text);
+    font-family: var(--brand-font); font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; margin: 0 0 4px; }
+  .asof { color: var(--brand-muted); font-size: 13px; margin: 0 0 28px; }
+  .asof code { color: var(--brand-text); }
+
+  .banner {
+    border: 1px solid var(--brand-accent);
+    border-radius: var(--brand-radius); background: var(--brand-band);
+    padding: 14px 16px; margin: 0 0 28px;
+  }
+  .banner h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--brand-muted); font-weight: 600; margin: 0 0 8px; }
+  .banner ul { margin: 0; padding-left: 18px; }
+  .banner li + li { margin-top: 5px; }
+
+  .card {
+    border: 1px solid var(--brand-border); border-radius: var(--brand-radius);
+    background: var(--brand-surface); padding: 18px 20px 16px; margin-bottom: 18px;
+  }
+  .card.hot { border-color: var(--brand-warn); }
+  .head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .num {
+    font-size: 12px; font-weight: 700; color: var(--brand-bg);
+    background: var(--brand-accent); border-radius: 2px; padding: 2px 6px;
+  }
+  .card.hot .num { background: var(--brand-warn); }
+  .who { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+  .what { color: var(--brand-muted); font-size: 14px; }
+  .tag {
+    margin-left: auto; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+    border: 1px solid var(--brand-border); border-radius: 2px; padding: 2px 7px; color: var(--brand-muted);
+  }
+  .tag.risk { color: var(--brand-warn); border-color: var(--brand-warn); }
+  .tag.ok { color: var(--brand-good); border-color: var(--brand-good); }
+
+  .bar { height: 4px; background: var(--brand-border); border-radius: 2px; margin: 14px 0 14px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--brand-accent); }
+  .card.hot .bar span { background: var(--brand-warn); }
+
+  .next {
+    background: var(--brand-band); border-radius: var(--brand-radius);
+    padding: 10px 12px; margin-bottom: 14px;
+  }
+  .next b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--brand-accent); margin-bottom: 3px; font-weight: 700; }
+  .card.hot .next b { color: var(--brand-warn); }
+
+  ol.steps { margin: 0; padding: 0; list-style: none; }
+  ol.steps li { padding: 7px 0 7px 26px; border-top: 1px solid var(--brand-border); position: relative; }
+  ol.steps li::before {
+    content: "○"; position: absolute; left: 4px; top: 7px; color: var(--brand-muted);
+  }
+  ol.steps li.blocked::before { content: "◍"; color: var(--brand-warn); }
+  ol.steps li .st {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--brand-muted);
+    margin-left: 6px; white-space: nowrap;
+  }
+  ol.steps li.blocked .st { color: var(--brand-warn); }
+  ol.steps li.ready .st { color: var(--brand-good); }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.88em;
+    color: var(--brand-text); background: rgba(255,255,255,0.05); padding: 1px 4px; border-radius: 2px; }
+  .done { color: var(--brand-muted); font-size: 13px; margin-top: 12px; }
+  .done b { color: var(--brand-good); font-weight: 600; }
+  .waits { color: var(--brand-muted); font-size: 13px; margin-top: 6px; }
+  footer { color: var(--brand-muted); font-size: 12px; margin-top: 32px; text-align: center; }
+  footer a { color: var(--brand-accent); }
+</style>
+</head>
+<body>
+<main>
+
+  <h1>Who does what</h1>
+  <p class="asof">Saturday 5 December 2026, from <code>main</code> at <code>940b731</code>.
+  One card per person, the riskiest first. Sources: <code>AGENTS.md</code>,
+  <code>docs/spec/verticals/</code>, <code>docs/handback.md</code>.</p>
+
+  <div class="banner">
+    <h2>Shared, read first</h2>
+    <ul>
+      <li><code>PREREG-PRICES.md</code> is <b>in force</b> (#37). The held-back run is unblocked:
+        Quentin loads and prints, <em>then</em> Sami prints. Once, in that order.</li>
+      <li><b>Do not pull Docker images</b> at the venue, and no <code>up.sh --build</code>.
+        Every <code>up.sh</code> needs <code>MISTRAL_API_KEY</code> in the shell, not only the first.</li>
+      <li>Development days only until the held-back run: delivery days to 15 October 2026,
+        and <code>15 October</code> is the day to try things on. The demo day is <code>3 December</code>.</li>
+      <li>Worktree per task, <code>HACK_DB=hack_&lt;task&gt;</code>, <code>uv run pytest</code> before saying
+        done. No agent approves, rejects or runs <code>hack.decide</code>.</li>
+      <li>If we are behind: the chat's restyle is cut first, then weather. Kept at all costs — the German
+        backtest table and one traced, approved proposal.</li>
+    </ul>
+  </div>
+
+  <!-- 4 first: it is the only vertical with nothing on main, and the demo needs it -->
+  <section class="card hot">
+    <div class="head">
+      <span class="num">V4</span>
+      <span class="who">Ziad</span>
+      <span class="what">Screen — the approval console</span>
+      <span class="tag risk">critical path</span>
+    </div>
+    <div class="bar"><span style="width:0%"></span></div>
+    <div class="next">
+      <b>Next action</b>
+      Create <code>hack/console.py</code> and make <code>uv run python -m hack.console --seed</code>
+      write one forecast, one proposal and one review into <code>HACK_DB=hack_console</code>.
+    </div>
+    <ol class="steps">
+      <li class="ready">1. A made-up proposal, seeded in a database of its own <span class="st">ready</span></li>
+      <li class="ready">2. The server: <code>127.0.0.1</code>, <code>HACK_CONSOLE_PORT</code> or 8770, a secret
+        the browser holds <span class="st">ready</span></li>
+      <li class="ready">3. The look from <code>brand/</code> — already on <code>main</code>
+        <span class="st">ready</span></li>
+      <li class="ready">4. The page: band, verdict, figures, approve and reject
+        <span class="st">ready</span></li>
+      <li class="ready">5. The demo's states: nothing pending, flagged, no review yet
+        <span class="st">ready</span></li>
+      <li class="blocked">6. With a real proposal from vertical 3 <span class="st">use the fake until then</span></li>
+    </ol>
+    <p class="waits">Takes seams 3 and 4 from Alex: <code>store.pending</code>,
+      <code>get_proposal</code>, <code>decide</code>, <code>execute</code>,
+      <code>tracing.record_decision</code>, and no SQL of its own. Not a tool on the MCP server.</p>
+    <p class="done">Nothing of it exists yet — it is event work by design.</p>
+  </section>
+
+  <section class="card hot">
+    <div class="head">
+      <span class="num">V5</span>
+      <span class="who">Vasiliki</span>
+      <span class="what">Pitch and submission</span>
+      <span class="tag risk">deadline</span>
+    </div>
+    <div class="bar"><span style="width:33%"></span></div>
+    <div class="next">
+      <b>Next action</b>
+      Write <code>docs/pitch.md</code>: one line per beat, starting with the operator and the decision they make
+      every day before noon.
+    </div>
+    <ol class="steps">
+      <li class="ready">2. The outline, <code>docs/pitch.md</code> <span class="st">ready</span></li>
+      <li class="ready">5. The Langfuse cloud project and its link for the judges
+        <span class="st">a person's</span></li>
+      <li class="ready">6. <code>docs/demo-script.md</code>, timed to the second, the exact words typed
+        <span class="st">ready</span></li>
+      <li class="blocked">8. The slide of misses <span class="st">needs Sami's report</span></li>
+      <li class="blocked">9. The video and the submission <span class="st">after the held-back run</span></li>
+    </ol>
+    <p class="waits">Seam 5: every number is copied from <code>docs/forecast-prices-dev.txt</code>,
+      <code>docs/backtest-prices-dev.txt</code> or their held-back twins, or it is not said.
+      Placeholders stay marked <code>TODO</code> — never a guessed number.</p>
+    <p class="done"><b>Done:</b> registration, the brand in <code>brand/</code> (#17),
+      <code>docs/sources.md</code>, and the README a judge can follow.</p>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <span class="num">V1</span>
+      <span class="who">Quentin</span>
+      <span class="what">Data and forecast</span>
+      <span class="tag ok">unblocked</span>
+    </div>
+    <div class="bar"><span style="width:66%"></span></div>
+    <div class="next">
+      <b>Next action</b>
+      The held-back run, once: load the days past 15 October and print
+      <code>docs/forecast-prices-held-back.txt</code>. Make the forecasts <b>locally</b> —
+      ClickHouse Cloud has no <code>aiForecast</code>. Tell Sami the moment it is on <code>main</code>.
+    </div>
+    <ol class="steps">
+      <li class="ready">5. Held-back days, now that the pre-registration is in force (#36 added
+        <code>--last</code>) <span class="st">ready, do first</span></li>
+      <li class="ready">6. Weather as arm <code>with_weather</code>: the <code>WX_…</code> series are not
+        downloaded yet <span class="st">cut if behind</span></li>
+      <li>Band check: q10–q90 holds 69% of prices, not 80% — worth one line in the pitch
+        <span class="st">optional</span></li>
+    </ol>
+    <p class="waits">Gives seam 1 to everyone: <code>asof_for(day)</code> and
+      <code>steps_for(day, series, arm)</code> in <code>hack/price_forecast.py</code>. Nobody reads
+      <code>forecast_steps</code> with SQL of their own.</p>
+    <p class="done"><b>Done:</b> the stored forecast and the error table (#13, #18), 60 development days
+      and the year (#24, #30), France cut (#31). Timestral's median 29.4 EUR/MWh against 43.1 and 53.6.</p>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <span class="num">V2</span>
+      <span class="who">Sami</span>
+      <span class="what">Product and evaluation</span>
+      <span class="tag">waits on V1 and V3</span>
+    </div>
+    <div class="bar"><span style="width:57%"></span></div>
+    <div class="next">
+      <b>Next action</b>
+      Step 5: one <code>run_agent</code> per day at effort <code>low</code>, tagged <code>backtest</code>,
+      in a database of its own — the agent's row of the four-policy table.
+    </div>
+    <ol class="steps">
+      <li class="ready">5. The agent's row, one run per day <span class="st">ready</span></li>
+      <li class="ready">6. The report: euros per policy, achievable gain, captured, the misses
+        <span class="st">ready</span></li>
+      <li class="blocked">7. The held-back run, once <span class="st">after Quentin loads</span></li>
+    </ol>
+    <p class="waits">Gives seam 2 to Alex (<code>forecast_values</code>, already on <code>main</code>) and
+      seam 5 to Vasiliki (<code>docs/backtest-prices-*.txt</code>). The misses are her slide and your report —
+      same numbers, one file.</p>
+    <p class="done"><b>Done:</b> naive, perfect hindsight, <code>forecast_values</code>, the forecast-only row,
+      the action list on the Berlin clock (#16).</p>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <span class="num">V3</span>
+      <span class="who">Alex</span>
+      <span class="what">Loop, agents — and the merges</span>
+      <span class="tag">owner</span>
+    </div>
+    <div class="bar"><span style="width:80%"></span></div>
+    <div class="next">
+      <b>Next action</b>
+      Approve one proposal with <code>uv run python -m hack.decide</code>, then open that trace in the Langfuse
+      UI and check how the <code>human_decision</code> score looks. It has never been seen there.
+    </div>
+    <ol class="steps">
+      <li class="ready">7. The decision on the trace, seen in the Langfuse UI
+        <span class="st">ready</span></li>
+      <li class="ready">Give the chat the task text and the cost table, so the chat is the measured agent
+        <span class="st">known gap</span></li>
+      <li class="ready">The chat drops the first word of its answers — mend it if the demo shows it
+        <span class="st">known flaw</span></li>
+      <li class="ready">Decide how <code>main</code> is held now the team has fanned out: hooks and agreement,
+        GitHub Pro, or make the repo public <span class="st">yours alone</span></li>
+      <li class="ready">Set the cutoffs for the day — <code>AGENTS.md</code> has a line waiting
+        <span class="st">yours alone</span></li>
+      <li class="ready">One pull request per working step, merged on green CI by your word
+        <span class="st">all day</span></li>
+    </ol>
+    <p class="waits">Keeper of the seams: a change to one is not its owner's alone — they tell you first.
+      <code>main</code> here is <b>2 commits behind <code>origin/main</code></b>: pull before you merge.</p>
+    <p class="done"><b>Done:</b> the catalogue, what the planner is shown and may cite, the risk checker,
+      the traced run, LibreChat and the MCP server, the chat in our words and our look
+      (#15, #20, #26, #23, #28, #35), <code>PREREG-PRICES.md</code> in force (#37).</p>
+  </section>
+
+  <footer>
+    Stuck more than ten minutes on someone else's seam: post a teamroom note naming the seam, and go on with the
+    fake. &nbsp;·&nbsp; This page is hand-kept: edit <code>docs/dashboard.html</code>.
+  </footer>
+
+</main>
+</body>
+</html>

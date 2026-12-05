@@ -179,7 +179,7 @@ Before 10:30, so the same limit holds: plumbing, harness, tests.
 
 - Alex ran `up.sh` on stacks that had stayed up overnight. From a shell without the Mistral key it recreated
   LibreChat without one; a second run with the key put it back. In `docs/timings.md`.
-- 08:49: VassoD invited to the repo, on Alex's word.
+- 08:49: VassoD invited to the repo, on Alex's word. 09:48: SierraHotel75, cyZ-tech2 and Plouplou37 as well.
 
 **Architecture page** (09:39 to 09:43). Asked for by Alex. No code changed.
 

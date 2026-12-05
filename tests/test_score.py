@@ -143,3 +143,16 @@ def test_a_score_keeps_the_id_it_is_given_so_a_second_send_overwrites(monkeypatc
     assert created[0] == {"trace_id": "a-trace", "name": "realised_eur", "value": 12.5, "comment": "a comment",
                           "score_id": "realised_eur-p-1"}
     assert created[1] == {"trace_id": "a-trace", "name": "outcome", "value": "good", "comment": None}
+
+
+def test_a_trace_has_no_address_where_langfuse_cannot_give_one(monkeypatch):
+    # With no keys, as in CI, the SDK's client raises when asked for an address; so does one that cannot reach
+    # Langfuse. The address is only printed: a command must not end on it after the decision or the score stands.
+    def refuses(trace_id):
+        raise AttributeError("Langfuse client is not initialized")
+
+    monkeypatch.setattr(tracing, "get_client", lambda: SimpleNamespace(get_trace_url=refuses))
+    assert tracing.trace_url("a-trace") == ""
+    monkeypatch.setattr(tracing, "get_client", lambda: SimpleNamespace(get_trace_url=lambda trace_id: "http://x/a-trace"))
+    assert tracing.trace_url("a-trace") == "http://x/a-trace"
+    assert tracing.trace_url("") == ""

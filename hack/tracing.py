@@ -43,7 +43,16 @@ def current_trace_id() -> str:
 
 
 def trace_url(trace_id: str) -> str:
-    return (get_client().get_trace_url(trace_id=trace_id) or "") if trace_id else ""
+    """The address of a trace in Langfuse, or "" when there is no trace or Langfuse cannot give one.
+
+    The SDK asks Langfuse for the project to build the address, and raises with no keys or no connection. The
+    address is only ever printed, after a decision or a score already stands, so that must not end a command."""
+    if not trace_id:
+        return ""
+    try:
+        return get_client().get_trace_url(trace_id=trace_id) or ""
+    except Exception:
+        return ""
 
 
 def record_decision(proposal: dict) -> None:

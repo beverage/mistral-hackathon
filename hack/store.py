@@ -99,6 +99,13 @@ def pending() -> list[dict]:
                 "WHERE proposal_id NOT IN (SELECT proposal_id FROM {db:Identifier}.decisions) ORDER BY created_at")
 
 
+def decided() -> list[str]:
+    """The ids of the proposals a person has approved or rejected, oldest first."""
+    return [row["proposal_id"] for row in rows(
+        "SELECT proposal_id FROM {db:Identifier}.proposals "
+        "WHERE proposal_id IN (SELECT proposal_id FROM {db:Identifier}.decisions) ORDER BY created_at")]
+
+
 def decide(proposal_id: str, decision: str, decided_by: str, note: str = "") -> dict:
     """Record a person's decision: who and, by the database clock, when. A decision is final."""
     if decision not in ("approved", "rejected"):

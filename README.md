@@ -260,14 +260,19 @@ is in `vendor/agentic-data-stack/.env` (see Secrets).
 | `timestral-forecast`, inside `get_forecast` | The forecast: model, delivery day and a summary of the result | `hack/tools.py` |
 | scores `forecast_eur`, `low_case_eur`, `critic_verdict` | What the proposed action is forecast to earn in the median and the low case, and the critic's verdict | `hack/agent.py` |
 | score `human_decision` | `approved` or `rejected`; the comment says who, when and what the dry run logged | `hack/decide.py` |
+| score `realised_eur` | What the proposed action earned at its delivery day's prices, to set beside `forecast_eur`; the comment says whether the proposal was approved or rejected | `hack/score.py` |
 
 - The proposal row keeps its trace id (`proposals.trace_id`), which is how `hack.decide` finds the trace.
 - The decision is a score, not a step in the tree. Anything added to a finished trace becomes a second root
   there; a score leaves the trace as it was.
-- To score how a decision turned out, later:
+- To score how a decision turned out, once its delivery day's prices are loaded. A day is scored when every
+  quarter-hour of it has a price, and a held-back day only once `PREREG-PRICES.md` is in force. Nothing was
+  traded, so the figure is what the action would have brought in. Scoring again overwrites the same score:
 
 ```bash
-uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "earned close to the median forecast"
+uv run python -m hack.score                 # realised_eur for every decided proposal
+uv run python -m hack.score p-1a2b3c4d      # for one proposal, decided or not
+uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "a score given by hand"
 ```
 
 - **Where traces go** is three lines in `.env`: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`.

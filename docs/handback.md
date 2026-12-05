@@ -102,10 +102,14 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
    `uv run python -m hack.server` in a terminal of its own; `docker restart agentic-data-stack-librechat-1`;
    `./scripts/check.sh`. The MCP server needs the forecast stack, which stays down after a Docker restart
    until `up.sh` runs, and LibreChat connects to the MCP server only when it starts.
+   - **Every `up.sh` needs the key, not only the first.** On Saturday at 08:46 one from a shell without it
+     recreated a working LibreChat with no key. `check.sh` says so, and `up.sh` again with the key mends it.
+     To put the key in a shell without it landing in the shell's history:
+     `read -s MISTRAL_API_KEY && export MISTRAL_API_KEY`, then paste it and press Enter.
 3. Pull the gauge readings: `uv run python -I scripts/pull_pegel.py`. This only saves files.
 4. If anything is committed before 10:30, move the tag and push both: `git tag -f pre-event`, `git push`,
    `git push -f origin pre-event`. The repo is on GitHub, private (`beverage/mistral-hackathon`), since
-   Friday 16:08. A team member needs an invitation to it, then follows "From a fresh clone" in the README.
+   Friday 16:08. VassoD was invited on Saturday at 08:49, with write access, and once she accepts follows "From a fresh clone" in the README.
    - **An agent session is now refused edits in a checkout on `main`.** Until the fan-out it edits in a
      worktree and `main` is fast-forwarded to its branch, with no pull request; or a person sets
      `GUARD_ALLOW_MAIN=1` in the agent's environment. From the fan-out it opens a pull request (`AGENTS.md`).

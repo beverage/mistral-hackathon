@@ -855,3 +855,29 @@ none of that name on the machine.
 - Not tried: a start with the network off, which is Alex's to run; a first start on a machine without the
   images, with the changed script; the agentic stack was not stopped this time. Our MCP server was left running
   through the forecast stack's restart, and no tool call was sent to it afterwards.
+
+## Saturday morning's start (Saturday 5 December 2026, 08:46 to 08:50)
+
+Alex ran `./scripts/up.sh` in a terminal. Both stacks had stayed up overnight, so nothing had to start.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `./scripts/up.sh` on running stacks, from a shell without the key | 15 s | forecast stack 1 s, ClickHouse 26.8.55.16, no build; LibreChat recreated in 12.7 s |
+| `./scripts/up.sh` again, with the key | 14 s | LibreChat recreated in 12.3 s |
+| `./scripts/check.sh` | 0.8 to 1.6 s | failed after the first start, all nine pass after the second |
+
+- **A start from a shell without `MISTRAL_API_KEY` takes the key away from a LibreChat that has one.** `up.sh`
+  printed its note and went on. Compose saw a changed setting and recreated the container with an empty key.
+  `check.sh` then failed on "LibreChat has no Mistral key", which is what that check is for. A second `up.sh`
+  with the key put it back at 08:47:37. Not changed: `up.sh` could stop when the key is missing, instead of
+  noting it. Alex decides.
+- **A key typed in front of a command stays in the shell's history.** `read -s MISTRAL_API_KEY`, then
+  `export MISTRAL_API_KEY`, puts it in the shell without that.
+- **LibreChat found our MCP server by itself this time.** The server was already up when Compose recreated
+  LibreChat, so it connected as it started and logged the three tools at 08:47:45. The separate
+  `docker restart` in the morning order is needed only when LibreChat started before the server.
+- From inside the LibreChat container, Mistral's API and our MCP server both answer (HTTP 401 with no key sent,
+  and HTTP 400 to a bare GET). The upstream stack's own `ClickHouse-Cloud` server did not connect at this
+  start: it answers HTTP 401, a login we do not have. It is not ours and nothing here uses it.
+- 08:49: VassoD invited to the repo with write access, on Alex's word. Pending until she accepts.
+- Not done: a chat message since the restarts; it needs Alex's login.

@@ -175,6 +175,12 @@ Before 10:30, so the same limit holds: plumbing, harness, tests.
 - `tests/test_up.py`: two tests, run without Docker.
 - Tried on the running stacks and from a stopped forecast stack: no build and no look-up at a registry.
 
+**Morning start** (08:46 to 08:50). No code changed.
+
+- Alex ran `up.sh` on stacks that had stayed up overnight. From a shell without the Mistral key it recreated
+  LibreChat without one; a second run with the key put it back. In `docs/timings.md`.
+- 08:49: VassoD invited to the repo, on Alex's word.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:

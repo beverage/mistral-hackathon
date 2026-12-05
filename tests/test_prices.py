@@ -93,7 +93,8 @@ def test_lines_for_the_table_are_in_utc_and_a_row_with_no_price_has_none():
 
 def test_held_back_is_refused_until_the_prices_pre_registration_is_in_force_and_committed(tmp_path, monkeypatch):
     monkeypatch.setattr(load, "ROOT", tmp_path)
-    with pytest.raises(SystemExit, match="REFUSED: PREREG_PRICES.md is not in force"):
+    assert load.PREREG_FILE == "PREREG-PRICES.md"
+    with pytest.raises(SystemExit, match="REFUSED: PREREG-PRICES.md is not in force"):
         load.prereg_commit()
     (tmp_path / load.PREREG_FILE).write_text("# Pre-registration\n\nStatus: draft\n")
     with pytest.raises(SystemExit, match="not in force"):

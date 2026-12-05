@@ -42,7 +42,7 @@ CLICKHOUSE = os.environ.get("CLICKHOUSE_URL", "http://127.0.0.1:8125")
 DEV_END = int(datetime(2026, 10, 15, 21, 45, tzinfo=timezone.utc).timestamp())
 
 # The pre-registration of the prices backtest. Alex writes it; until it is in force, --held-back refuses.
-PREREG_FILE = "PREREG_PRICES.md"
+PREREG_FILE = "PREREG-PRICES.md"
 
 
 def clickhouse(sql: str, body: bytes | None = None) -> str:

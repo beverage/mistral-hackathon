@@ -195,4 +195,4 @@ stored days can be read. Port 8443 is blocked on the venue's network, so Cloud i
 1. The year from 13 November 2025: everything is stored, about 5 minutes, no model call.
 2. The held-back days, once `PREREG-PRICES.md` is in force. Their forecasts must also be made locally.
 3. Weather, as arm `with_weather`: series `WX_…` not downloaded yet.
-4. France, layer 1 only, if there is time: no local forecasts for it yet.
+4. France is cut (`docs/decisions/`): Germany-Luxembourg only.

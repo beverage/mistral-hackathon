@@ -181,10 +181,11 @@ Before 10:30, so the same limit holds: plumbing, harness, tests.
   LibreChat without one; a second run with the key put it back. In `docs/timings.md`.
 - 08:49: VassoD invited to the repo, on Alex's word.
 
-**Architecture page** (09:39 to 09:41). Asked for by Alex. No code changed.
+**Architecture page** (09:39 to 09:43). Asked for by Alex. No code changed.
 
 - `docs/architecture.md`: one page on what was already built. A diagram of the loop, one pass through it, what
-  a model cannot do, and where to change what.
+  a model cannot do, and where to change what. The diagram was read on GitHub and drawn a second time, with
+  fewer crossing lines.
 
 ## Rebuild from an empty repo
 

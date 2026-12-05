@@ -6,19 +6,24 @@
 Rows: every action of config/battery.toml taken every day (the naive policy is the one that earned most on
 development days, and stays that one on held-back days), perfect hindsight over the list (`battery.best_action`),
 the ceiling (`battery.best_free_plan`, not a policy), and forecast only: the action with the highest median on
-Timestral's forecast, on the last --forecast-days days, when the forecast service answers. The agent's row comes
-next.
+Timestral's forecast, on the last --forecast-days days, when the forecast service answers, and the agent: one
+run of vertical 3's agent per day on the same days. Its answers are kept in data/cache/agent-prices/ and committed;
+only --ask-agent calls Mistral, for the days not kept yet, so printing the table again costs nothing.
 
 Prices come from hack.points. When ClickHouse does not answer, from data/history/prices/<series>.json as
 scripts/pull_prices.py saved it. Either way nothing after the development period is read without --held-back.
 """
 import argparse
+import hashlib
 import json
+import os
 import urllib.error
+from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from hack import battery, clickhouse
+from hack.cache import cached, stored
 
 SERIES = "PRICE_DE_LU"
 DEV_FIRST, DEV_LAST = date(2025, 10, 1), date(2026, 10, 15)
@@ -26,6 +31,8 @@ NAMED = [date(2026, 12, 3), date(2026, 12, 4)]  # reported by name whatever happ
 PREREG = Path(__file__).resolve().parent.parent / "PREREG-PRICES.md"
 FILES = Path(__file__).resolve().parent.parent / "data" / "history" / "prices"
 LOCAL = Path(__file__).resolve().parent.parent / "data" / "cache" / "local-forecast"  # scripts/local_timestral.py
+EFFORT = "low"  # PREREG-PRICES.md, 9
+AGENT_DB = "hack_backtest_prices"  # the agent's proposals go here: nobody decides them and nothing runs
 
 
 def load_prices(series: str, first: date, last: date, model: dict) -> dict[datetime, float]:
@@ -64,10 +71,60 @@ def local_steps(day: date) -> list[dict]:
     return json.loads((LOCAL / SERIES / f"{day}.json").read_text())
 
 
-def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: str | None = None) -> dict:
+@contextmanager
+def agent_database():
+    """Proposals made inside go to AGENT_DB, not to the database a person decides from."""
+    from hack import store
+    before, clickhouse.DB = clickhouse.DB, AGENT_DB
+    try:
+        store.init()
+        yield
+    finally:
+        clickhouse.DB = before
+
+
+def agent_answers(day_list: list[date], ask: bool) -> dict[date, dict]:
+    """Delivery day -> the agent's kept answer {"action_id" (None: no valid proposal), "error", ...}.
+
+    One run per day (PREREG-PRICES.md, 6): a kept answer is never asked again. A day not kept is run now if `ask`
+    is set, and left out otherwise. A failed call to Mistral is not an answer: it stops, and the day is asked again
+    on the next --ask-agent. The key holds a hash of the agent's prompt, so a changed prompt finds no kept answer.
+    """
+    from hack import agent, tracing  # mistralai and langfuse load only when the agent row is asked for
+    prompt = hashlib.sha256(agent.system_prompt().encode()).hexdigest()[:16]
+    client = agent.Mistral(api_key=os.environ["MISTRAL_API_KEY"]) if ask else None
+
+    def run(day: date) -> dict:
+        result = agent.run_agent(client, SERIES, day, EFFORT, tags=("backtest", "prices"))
+        if result["failed_call"]:
+            raise RuntimeError(f"the call to Mistral failed for {day}: {result['error']}")
+        return {"action_id": (result["proposal"] or {}).get("action_id"), "error": result["error"],
+                "proposal_id": result["proposal_id"], "trace_id": result["trace_id"],
+                "seconds": result["total_s"], "cost_usd": result["cost_usd"]}
+
+    found = {}
+    with agent_database() if ask else nullcontext():
+        try:
+            for day in day_list:
+                key = {"series": SERIES, "day": f"{day}", "model": agent.MODEL, "effort": EFFORT, "prompt": prompt}
+                answer = cached("agent-prices", key, lambda: run(day)) if ask else stored("agent-prices", key)
+                if answer is not None:
+                    found[day] = answer
+        finally:
+            if ask:
+                tracing.flush()
+    return found
+
+
+def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: str | None = None,
+             agent: dict[date, dict] | None = None) -> dict:
     """Per day, the euros of every action, hindsight's choice, the ceiling and, given a `forecaster`
     (day -> forecast rows), the forecast-only choice: the action with the highest median. Then the totals.
-    `naive` is the action named on development days; without it, the one that earned most on `day_list`."""
+    `naive` is the action named on development days; without it, the one that earned most on `day_list`.
+    `agent` (day -> kept answer) adds the agent's choice, `hold` when its run stored no valid proposal, and the
+    risk checker's flag: the action loses money in the forecast's low case. Days without an answer are left out."""
+    if agent is not None:
+        day_list = [day for day in day_list if day in agent]
     rows = []
     prices = dict(prices)
     for day in day_list:
@@ -78,9 +135,13 @@ def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: 
         row = {"day": day, "values": worth, "hindsight": best,
                "ceiling": battery.best_free_plan(model, day, today)["value"]}
         if forecaster:
-            median = {action: case["median"]
-                      for action, case in battery.forecast_values(model, day, forecaster(day)).items()}
+            cases = battery.forecast_values(model, day, forecaster(day))
+            median = {action: case["median"] for action, case in cases.items()}
             row["forecast_only"] = max(median, key=median.get)  # ties to the first in the file
+        if agent is not None:
+            row["agent"] = agent[day]["action_id"] or "hold"
+            row["no_proposal"] = agent[day]["action_id"] is None
+            row["flagged"] = bool(forecaster) and cases[row["agent"]]["low"] < 0
         rows.append(row)
     totals = {action["id"]: round(sum(row["values"][action["id"]] for row in rows), 2) for action in model["action"]}
     naive = naive or max(totals, key=totals.get)
@@ -90,6 +151,8 @@ def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: 
            "ceiling_eur": round(sum(row["ceiling"] for row in rows), 2)}
     if forecaster:
         out["forecast_only_eur"] = round(sum(row["values"][row["forecast_only"]] for row in rows), 2)
+    if agent is not None:
+        out["agent_eur"] = round(sum(row["values"][row["agent"]] for row in rows), 2)
     return out
 
 
@@ -109,6 +172,8 @@ def show(result: dict, series: str, first: date, last: date) -> str:
     lines.append(f"| Naive: {result['naive']} every day | {result['naive_eur']:,.2f} |")
     if "forecast_only_eur" in result:
         lines.append(f"| Forecast only: highest median of Timestral's forecast | {result['forecast_only_eur']:,.2f} |")
+    if "agent_eur" in result:
+        lines.append(f"| Agent: {EFFORT} effort, one run a day | {result['agent_eur']:,.2f} |")
     lines.append(f"| Perfect hindsight over the list | {result['hindsight_eur']:,.2f} |")
     lines.append(f"| Ceiling: best free pair of blocks (not a policy) | {result['ceiling_eur']:,.2f} |")
     lines.append("")
@@ -119,7 +184,29 @@ def show(result: dict, series: str, first: date, last: date) -> str:
         lines.append(f"Captured by forecast only (forecast only minus naive): {captured:,.2f} EUR, "
                      + (f"{captured / gain:.1%} of the achievable gain." if gain else "share undefined."))
     lines.append("Share of the ceiling the list reaches: " + (f"{share:.1%}." if share is not None else "undefined."))
+    if "agent_eur" in result:
+        lines += agent_lines(result)
     return "\n".join(lines)
+
+
+def agent_lines(result: dict) -> list[str]:
+    """Captured by the agent, runs without a proposal, the checker's flags and the misses (PREREG-PRICES.md, 6)."""
+    rows, naive = result["rows"], result["naive"]
+    gain, captured = result["hindsight_eur"] - result["naive_eur"], result["agent_eur"] - result["naive_eur"]
+    flagged = [row for row in rows if row["flagged"]]
+    misses = [row for row in rows if row["values"][row["agent"]] < 0 or row["values"][row["agent"]] < row["values"][naive]]
+    lines = [f"Captured by the agent (agent minus naive): {captured:,.2f} EUR, "
+             + (f"{captured / gain:.1%} of the achievable gain." if gain else "share undefined."),
+             f"Runs without a valid proposal, scored as hold: {sum(row['no_proposal'] for row in rows)}.",
+             f"Risk checker's flags: {len(flagged)}; the flagged proposals earned "
+             f"{sum(row['values'][row['agent']] for row in flagged):,.2f} EUR, against 0.00 for hold.",
+             "", f"Misses: {len(misses)} days the agent's action lost money or earned less than {naive}.",
+             "| Day | Agent | Euros | Naive's euros | Cost against naive |", "| --- | --- | ---: | ---: | ---: |"]
+    for row in misses:
+        mine, theirs = row["values"][row["agent"]], row["values"][naive]
+        lines.append(f"| {row['day']} | {row['agent']}{' (flagged)' if row['flagged'] else ''} | {mine:,.2f} "
+                     f"| {theirs:,.2f} | {max(theirs - mine, 0):,.2f} |")
+    return lines
 
 
 def last_whole_day(model: dict, prices: dict, after: date) -> date:
@@ -135,7 +222,8 @@ def named_days(result: dict) -> str:
     for row in result["rows"]:
         if row["day"] in NAMED:
             chosen = {"naive": result["naive"], "hindsight": row["hindsight"],
-                      **({"forecast only": row["forecast_only"]} if "forecast_only" in row else {})}
+                      **({"forecast only": row["forecast_only"]} if "forecast_only" in row else {}),
+                      **({"agent": row["agent"]} if "agent" in row else {})}
             lines.append(f"  {row['day']}: " + ", ".join(f"{policy} {action} {row['values'][action]:,.2f}"
                                                           for policy, action in chosen.items()))
     return "\n".join(lines)
@@ -145,6 +233,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--forecast-days", type=int, default=60,
                         help="the last N development days get the forecast-only row (default 60, as vertical 1)")
+    parser.add_argument("--ask-agent", action="store_true",
+                        help="run the agent on the forecast days it has no kept answer for: calls Mistral, costs money")
     parser.add_argument("--held-back", action="store_true",
                         help="the days after 15 October 2026, once; refused until PREREG-PRICES.md is in force")
     args = parser.parse_args()
@@ -160,11 +250,13 @@ def main() -> None:
         print(show(year, SERIES, DEV_FIRST, DEV_LAST))
         print()
         prices = load_prices(SERIES, first, last, model)
+    forecaster = lambda day: forecast_steps(day, model)  # noqa: E731
     try:
-        result = backtest(model, days(first, last), prices, lambda day: forecast_steps(day, model), year["naive"])
+        result = backtest(model, days(first, last), prices, forecaster, year["naive"])
     except (urllib.error.URLError, OSError) as error:
         try:
-            result = backtest(model, days(first, last), prices, local_steps, year["naive"])
+            forecaster = local_steps
+            result = backtest(model, days(first, last), prices, forecaster, year["naive"])
             print("Forecast only: no forecast service, so Timestral-209M run on this laptop "
                   "(scripts/local_timestral.py), same weights and context, not the stored forecasts.")
         except FileNotFoundError:
@@ -172,8 +264,18 @@ def main() -> None:
                   "and no local forecast.")
             if not args.held_back:
                 return
+            forecaster = None
             result = backtest(model, days(first, last), prices, naive=year["naive"])
     print(show(result, SERIES, first, last) + (named_days(result) if args.held_back else ""))
+    answers = agent_answers(days(first, last), args.ask_agent)
+    print()
+    if not answers:
+        print(f"Agent, {first} to {last}: not run, no kept answer (--ask-agent runs it, and costs money).")
+        return
+    result = backtest(model, days(first, last), prices, forecaster, year["naive"], answers)
+    print(f"Agent: {len(answers)} of {len(days(first, last))} days have a kept answer; the table is on those days.")
+    print(show(result, SERIES, result["rows"][0]["day"], result["rows"][-1]["day"])
+          + (named_days(result) if args.held_back else ""))
 
 
 if __name__ == "__main__":

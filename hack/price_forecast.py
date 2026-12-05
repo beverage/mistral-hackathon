@@ -26,7 +26,8 @@ SQL = Path(__file__).resolve().parent.parent / "sql"
 BERLIN = ZoneInfo("Europe/Berlin")
 DATABASE = "hack"
 CONTEXT, STEP_S = 4096, 900  # about 42 days of quarter-hours; one price every 15 minutes
-ARMS = {"prices_only": ""}  # arm -> the weather series it is shown; "with_weather" comes later
+# arm -> the weather series forecast_weather.sql is shown; None: made outside ClickHouse, stored by --load-local
+ARMS = {"prices_only": "", "with_weather": None}
 LAST_DEVELOPMENT_DAY = date(2026, 10, 15)  # later days are held back until PREREG-PRICES.md is in force
 LEVELS = (("q10", 0.1), ("median", 0.5), ("q90", 0.9))
 BASELINES = ("yesterday", "week_before")  # the price at the same local time on D-1 and on D-7
@@ -55,6 +56,9 @@ def _sql(text: str, timeout_s: int = 30, **params) -> str:
 def _make(day: date, series: str, arm: str) -> None:
     """Make and store one forecast: one model call. The model service takes one call at a time, so a busy
     answer (429) is tried again, as hack/coldsnap.py does."""
+    if ARMS[arm] is None:
+        raise RuntimeError(f"{series} {arm} {day}: not stored. This arm is made on a laptop: run "
+                           f"scripts/local_timestral_weather.py, then --load-local <its folder> --arm {arm}")
     params = {"arm": arm, "series": series, "weather": ARMS[arm], "asof": f"{asof_for(day):%Y-%m-%d %H:%M:%S}",
               "context": CONTEXT, "horizon": quarter_hours(day), "step_s": STEP_S,
               "warm_day1": 0, "warm_per_day": 0, "model": MODEL}
@@ -136,6 +140,26 @@ def score(series: str, found: list[dict]) -> dict:
     return line
 
 
+def against_arm(series: str, found: list[dict], other: list[dict], other_arm: str) -> dict:
+    """The difference in mean absolute error between two arms on the quarter-hours both have, with its 90%
+    block-bootstrap interval: negative when `found` is closer to the price."""
+    from hack.backtest import SEED, interval, verdict
+
+    theirs = {r["ts"]: abs(r["price"] - r["median"]) for r in other}
+    by_day = defaultdict(list)
+    for r in found:
+        if r["ts"] in theirs:
+            by_day[r["day"]].append((abs(r["price"] - r["median"]), theirs[r["ts"]]))
+    days = sorted(by_day)
+    every = [pair for day in days for pair in by_day[day]]
+    if not every:
+        return {"arm": other_arm, "quarter_hours": 0}
+    mine, other_mae = (sum(p[n] for p in every) / len(every) for n in (0, 1))
+    low, high = interval([[a - b for a, b in by_day[day]] for day in days], f"{SEED}-{series}-{other_arm}")
+    return {"arm": other_arm, "quarter_hours": len(every), "mae": mine, "other_mae": other_mae,
+            "difference": mine - other_mae, "low": low, "high": high, "verdict": verdict(low, high)}
+
+
 def show(line: dict, first: date, last: date) -> str:
     """The table as text, for docs/forecast-prices-dev.txt."""
     if not line["quarter_hours"]:
@@ -156,10 +180,13 @@ def show(line: dict, first: date, last: date) -> str:
     return "\n".join(text)
 
 
-def load_local(folder: Path, series: str = "PRICE_DE_LU", model: str = "timestral-209m-local") -> int:
-    """Store forecasts made outside ClickHouse (scripts/local_timestral.py: one <day>.json per delivery day,
-    [{"step", "ts", "median", "q10", "q90", "q01", "q99"}]) as arm prices_only, for a ClickHouse without
-    aiForecast. Days already stored are skipped. Returns the number of days stored."""
+def load_local(folder: Path, series: str = "PRICE_DE_LU", model: str = "timestral-209m-local",
+               arm: str = "prices_only") -> int:
+    """Store forecasts made outside ClickHouse (scripts/local_timestral.py, or scripts/local_timestral_weather.py
+    for arm with_weather: one <day>.json per delivery day, [{"step", "ts", "median", "q10", "q90", "q01", "q99"}]),
+    for a ClickHouse without aiForecast. Days already stored are skipped. Returns the number of days stored."""
+    if arm not in ARMS:
+        raise SystemExit(f"unknown arm {arm!r}: one of {sorted(ARMS)}")
     for statement in (SQL / "forecast_steps.sql").read_text().split(";"):
         if statement.strip():
             _sql(statement)
@@ -168,13 +195,13 @@ def load_local(folder: Path, series: str = "PRICE_DE_LU", model: str = "timestra
         day = date.fromisoformat(path.stem)
         if day > LAST_DEVELOPMENT_DAY:
             raise SystemExit(f"{path}: {day} is held back")
-        if _stored(day, series, "prices_only"):
+        if _stored(day, series, arm):
             continue
         asof, steps = asof_for(day), json.loads(path.read_text())
         if [s["step"] for s in steps] != list(range(1, quarter_hours(day) + 1)) or any(
                 datetime.fromisoformat(s["ts"]) != asof + timedelta(seconds=STEP_S * s["step"]) for s in steps):
             raise SystemExit(f"{path}: steps do not match the {quarter_hours(day)} quarter-hours of {day}")
-        rows = [{"arm": "prices_only", "series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "model": model,
+        rows = [{"arm": arm, "series": series, "asof": f"{asof:%Y-%m-%d %H:%M:%S}", "model": model,
                  **{k: s[k] for k in ("step", "ts", "median", "q10", "q90", "q01", "q99")}} for s in steps]
         run("INSERT INTO {db:Identifier}.forecast_steps FORMAT JSONEachRow", {"db": DATABASE},
             data="\n".join(json.dumps(r) for r in rows).encode(), timeout_s=60)
@@ -190,15 +217,18 @@ def main() -> int:
     which.add_argument("--load-local", type=Path, metavar="DIR",
                        help="store the <day>.json forecasts of scripts/local_timestral.py, for a ClickHouse without aiForecast")
     parser.add_argument("--series", default="PRICE_DE_LU")
+    parser.add_argument("--arm", default="prices_only", choices=sorted(ARMS),
+                        help="with_weather: the forecast shown the weather as forecast the day before")
+    parser.add_argument("--model", default="timestral-209m-local", help="the model name --load-local stores")
     args = parser.parse_args()
     if args.load_local:
-        print(f"{load_local(args.load_local, args.series)} days stored from {args.load_local}")
+        print(f"{load_local(args.load_local, args.series, args.model, args.arm)} days stored from {args.load_local}")
         return 0
     if args.day:
         if args.day > LAST_DEVELOPMENT_DAY:
             parser.error(f"{args.day} is held back: development days end on {LAST_DEVELOPMENT_DAY}")
         started = time.monotonic()
-        steps = steps_for(args.day, args.series)
+        steps = steps_for(args.day, args.series, args.arm)
         print(f"{args.series} {args.day}: {len(steps)} steps from asof {asof_for(args.day)} UTC, "
               f"{time.monotonic() - started:.0f} s")
         for s in steps:
@@ -210,20 +240,27 @@ def main() -> int:
     started, made = time.monotonic(), 0
     for n in range(args.days):
         day = first + timedelta(days=n)
-        made += not _stored(day, args.series, "prices_only")
-        steps_for(day, args.series)
+        made += not _stored(day, args.series, args.arm)
+        steps_for(day, args.series, args.arm)
         if n % 10 == 9:
             print(f"  {n + 1} of {args.days} days, {time.monotonic() - started:.0f} s", file=sys.stderr)
     seconds = time.monotonic() - started
     models = run("SELECT arrayStringConcat(groupUniqArray(model), ', ') FROM {db:Identifier}.forecast_steps "
-                 "WHERE arm = 'prices_only' AND series = {series:String} AND asof BETWEEN {a:DateTime('UTC')} "
-                 "AND {b:DateTime('UTC')}", {"db": DATABASE, "series": args.series,
+                 "WHERE arm = {arm:String} AND series = {series:String} AND asof BETWEEN {a:DateTime('UTC')} "
+                 "AND {b:DateTime('UTC')}", {"db": DATABASE, "arm": args.arm, "series": args.series,
                                               "a": f"{asof_for(first):%Y-%m-%d %H:%M:%S}",
                                               "b": f"{asof_for(last):%Y-%m-%d %H:%M:%S}"}).strip()
     print(f"{made} forecasts made in {seconds:.0f} s"
           + (f" ({seconds / made:.1f} s each)" if made else "") + f", {args.days - made} were already stored. "
-          f"Each: {CONTEXT} quarter-hours of history, one delivery day ahead. Model: {models}.\n")
-    print(show(score(args.series, quarter_hour_rows(args.series, first, last)), first, last))
+          f"Each: {CONTEXT} quarter-hours of history, one delivery day ahead. Arm: {args.arm}. Model: {models}.\n")
+    found = quarter_hour_rows(args.series, first, last, args.arm)
+    print(show(score(args.series, found), first, last))
+    if args.arm != "prices_only":
+        a = against_arm(args.series, found, quarter_hour_rows(args.series, first, last), "prices_only")
+        if a["quarter_hours"]:
+            print(f"  {args.arm} minus prices_only, mean absolute error on the same {a['quarter_hours']} "
+                  f"quarter-hours: {a['mae']:.2f} - {a['other_mae']:.2f} = {a['difference']:+.2f}, "
+                  f"90% interval [{a['low']:+.2f}, {a['high']:+.2f}]: {a['verdict']}")
     return 0
 
 

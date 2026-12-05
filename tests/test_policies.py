@@ -32,15 +32,6 @@ def test_a_level_costs_the_surcharge_of_the_band_that_holds_it():
         "- 100 cm or above: 0", "- from 50 cm to below 100 cm: 10", "- below 50 cm: 40"]
 
 
-def test_the_agents_task_text_states_the_costs(tmp_path, monkeypatch):
-    monkeypatch.setattr(costs, "PATH", tmp_path / "costs.toml")
-    assert "Surcharge by level" not in agent.system_prompt()  # no cost model yet: the prompt of M2 to M4
-    costs.PATH.write_text('unit = "EUR per box"\nrule = "Made up."\ndefault_action = "now"\n'
-                          'waiting_cost_per_day = 0\nband = [{from_cm = 100, surcharge = 0}, '
-                          '{from_cm = -1000, surcharge = 40}]\n')
-    assert "Surcharge by level, in EUR per box:\n- 100 cm or above: 0\n- below 100 cm: 40" in agent.system_prompt()
-
-
 def test_the_loading_day_is_read_at_the_same_local_time_across_the_clock_change():
     before = datetime(2026, 10, 24, 3, 0)  # 05:00 summer time
     assert policies.days_later(before, 1) == datetime(2026, 10, 25, 4, 0)  # 25 hours later

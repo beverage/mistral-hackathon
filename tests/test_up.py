@@ -1,7 +1,9 @@
 """scripts/up.sh builds the forecast images again only when it is asked to, with --build.
 
 A build looks up its base images at the registry, and the ClickHouse tag there moves (docs/timings.md, cold
-start). The real up.sh runs here beside stand-ins for everything it leans on: no Docker, no network."""
+start). The chat's image is another matter: its base is named by digest and is on the machine already, so
+up.sh builds it on every start. The real up.sh runs here beside stand-ins for everything it leans on: no Docker,
+no network."""
 import os
 import shutil
 import subprocess
@@ -36,9 +38,10 @@ def up(fake, *args):
 
 
 def test_up_builds_the_forecast_images_only_when_asked(tmp_path):
-    assert up(tmp_path / "plain")[:2] == (0, ["forecast up -d --wait --wait-timeout 1200", "stack up -d"])
+    assert up(tmp_path / "plain")[:2] == (
+        0, ["forecast up -d --wait --wait-timeout 1200", "stack build librechat", "stack up -d"])
     assert up(tmp_path / "asked", "--build")[:2] == (
-        0, ["forecast up --build -d --wait --wait-timeout 1200", "stack up -d"])
+        0, ["forecast up --build -d --wait --wait-timeout 1200", "stack build librechat", "stack up -d"])
 
 
 def test_up_refuses_any_other_argument_before_it_starts_anything(tmp_path):

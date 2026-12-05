@@ -1,0 +1,66 @@
+Prices of 2025-10-01 to 2026-10-15: read from ClickHouse, hack.points.
+Prices of 2026-10-16 to 2026-12-06: read from ClickHouse, hack.points.
+PRICE_DE_LU, delivery days 2026-10-16 to 2026-12-05: 51 days. Euros, one cycle a day at most.
+
+| Action taken every day | Euros | Days it was hindsight's choice |
+| --- | ---: | ---: |
+| hold | 0.00 | 1 |
+| night_to_morning | 29,227.47 | 13 |
+| night_to_evening | 43,552.99 | 29 |
+| midday_to_evening (naive) | 12,136.17 | 8 |
+| midday_to_late_evening | -11,057.08 | 0 |
+
+| Policy | Euros |
+| --- | ---: |
+| Naive: midday_to_evening every day | 12,136.17 |
+| Forecast only: highest median of Timestral's forecast | 43,989.36 |
+| Perfect hindsight over the list | 48,233.25 |
+| Ceiling: best free pair of blocks (not a policy) | 57,280.65 |
+
+Achievable gain (hindsight minus naive): 36,097.08 EUR.
+Captured by forecast only (forecast only minus naive): 31,853.19 EUR, 88.2% of the achievable gain.
+Share of the ceiling the list reaches: 84.2%.
+Named days:
+  2026-12-03: naive midday_to_evening -1,613.14, hindsight night_to_evening 5,275.57, forecast only night_to_evening 5,275.57
+  2026-12-04: naive midday_to_evening -1,455.61, hindsight night_to_morning 3,349.56, forecast only night_to_morning 3,349.56
+
+Agent: 51 of 51 days have a kept answer; the table is on those days.
+PRICE_DE_LU, delivery days 2026-10-16 to 2026-12-05: 51 days. Euros, one cycle a day at most.
+
+| Action taken every day | Euros | Days it was hindsight's choice |
+| --- | ---: | ---: |
+| hold | 0.00 | 1 |
+| night_to_morning | 29,227.47 | 13 |
+| night_to_evening | 43,552.99 | 29 |
+| midday_to_evening (naive) | 12,136.17 | 8 |
+| midday_to_late_evening | -11,057.08 | 0 |
+
+| Policy | Euros |
+| --- | ---: |
+| Naive: midday_to_evening every day | 12,136.17 |
+| Forecast only: highest median of Timestral's forecast | 43,989.36 |
+| Agent: low effort, one run a day | 43,989.36 |
+| Perfect hindsight over the list | 48,233.25 |
+| Ceiling: best free pair of blocks (not a policy) | 57,280.65 |
+
+Achievable gain (hindsight minus naive): 36,097.08 EUR.
+Captured by forecast only (forecast only minus naive): 31,853.19 EUR, 88.2% of the achievable gain.
+Share of the ceiling the list reaches: 84.2%.
+Captured by the agent (agent minus naive): 31,853.19 EUR, 88.2% of the achievable gain.
+Runs without a valid proposal, scored as hold: 0.
+Risk checker's flags: 34; the flagged proposals earned 21,192.39 EUR, against 0.00 for hold.
+Mean euros a day: 623.31 on flagged days, 1,341.00 on the others. On 34 of the 34 flagged days every action but hold was flagged too: the flag marks a thin day, not a poor choice.
+
+Misses: 7 days the agent's action lost money or earned less than midday_to_evening.
+| Day | Agent | Euros | Naive's euros | Cost against naive |
+| --- | --- | ---: | ---: | ---: |
+| 2026-10-23 | midday_to_evening (flagged) | -101.92 | -101.92 | 0.00 |
+| 2026-10-27 | night_to_evening (flagged) | 1,373.61 | 1,501.29 | 127.68 |
+| 2026-11-02 | night_to_evening (flagged) | 495.07 | 536.13 | 41.06 |
+| 2026-11-13 | night_to_evening (flagged) | 595.05 | 742.76 | 147.71 |
+| 2026-11-17 | night_to_evening (flagged) | -90.78 | -216.43 | 0.00 |
+| 2026-11-21 | night_to_evening (flagged) | 337.03 | 366.22 | 29.19 |
+| 2026-11-28 | night_to_evening (flagged) | -121.87 | -65.36 | 56.51 |
+Named days:
+  2026-12-03: naive midday_to_evening -1,613.14, hindsight night_to_evening 5,275.57, forecast only night_to_evening 5,275.57, agent night_to_evening 5,275.57
+  2026-12-04: naive midday_to_evening -1,455.61, hindsight night_to_morning 3,349.56, forecast only night_to_morning 3,349.56, agent night_to_morning 3,349.56

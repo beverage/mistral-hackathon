@@ -127,7 +127,12 @@ The backtest's table came out the same on 26.8.55.16; see `docs/timings.md`, "Co
 | The stack's own ClickHouse (Langfuse's data) | `http://127.0.0.1:8123` | Agentic Data Stack |
 | Our MCP server, when started | `http://127.0.0.1:8765/mcp` | `hack/server.py` |
 
-There are two ClickHouse servers. The forecast functions (`aiForecast` and friends) exist only in the one on 8125.
+There are two ClickHouse servers on the laptop. The forecast functions (`aiForecast` and friends) exist only in
+the one on 8125.
+
+A third is remote: ClickHouse Cloud, shared by the team, which our code uses in place of the one on 8125 when
+`CLICKHOUSE_URL` is set. It cannot forecast. `docs/where-things-are.md` says what is on the laptop, what is
+remote, and which of them a command talks to.
 
 ## Test data
 

@@ -37,12 +37,12 @@ Saturday; do not fake a planning or ordering system we do not have; do not copy 
 repos; ask Alex before installing system software, spending more than a few euros on API calls or making the
 repo public.
 
-**Until Saturday 10:30** nobody knows whether prior work is allowed. Build plumbing, harness and tests only: no
-product logic for the idea, no demo UI. List what you build in `docs/prep-log.md`, with the time.
+**Prior work and our own data are allowed** (the hosts, Saturday 5 Dec; relayed by Alex at 10:33). So the idea's
+product logic and a demo UI may be built now. What existed before 10:30 is under the tag `pre-event` and listed
+in `docs/prep-log.md`: say so when asked what was brought.
 
-**Until Saturday there are no pull requests** (Alex, 4 Dec, 16:58): changes are pushed straight to `main`. The
-guard still refuses an agent's edits in a checkout that is on `main`. So edit in a worktree as rule 2 says, then
-fast-forward `main` to your branch from the primary checkout (`git merge --ff-only <task>`) and push.
+**Changes go through pull requests now**, as rule 2 says. The direct pushes to `main` that Alex allowed "until
+Saturday" (4 Dec, 16:58) are over.
 
 **Cutoffs on the day:** not set yet. Alex writes them on this line.
 

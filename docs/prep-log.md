@@ -1,8 +1,8 @@
 # Prep log
 
-Everything built before the event (Saturday 5 December 2026, 10:30), with dates. The hosts have not said whether
-prior work is allowed, so what is here stays generic: plumbing, harness, tests. No product logic, no demo UI.
-The last commit before Saturday 10:30 gets the tag `pre-event`.
+Everything built before the event (Saturday 5 December 2026, 10:30), with dates. Until the hosts answered, what
+is here stayed generic: plumbing, harness, tests, with no product logic and no demo UI. On Saturday they said
+that prior work is allowed. The last commit before 10:30, `ad1f15b`, has the tag `pre-event`.
 
 ## Thursday 3 December 2026
 

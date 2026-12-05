@@ -42,3 +42,31 @@ def test_three_days_with_a_known_answer():
 def test_a_tie_goes_to_hold():
     result = backtest_prices.backtest(MODEL, DAYS[2:], day_prices(DAYS[2], {}))
     assert result["naive"] == "hold" and result["rows"][0]["hindsight"] == "hold"
+
+
+def forecast_of(prices: dict, swap: bool = False):
+    """A forecaster that knows the day's prices, or one whose medians are negated."""
+    def forecaster(day):
+        rows = [{"ts": at, "median": price, "q10": price - 10, "q90": price + 10} for at, price in prices.items()]
+        if swap:
+            for row in rows:
+                row["median"] = -row["median"]
+        return rows
+    return forecaster
+
+
+def test_forecast_only_takes_the_highest_median_and_is_scored_on_the_prices_the_day_had():
+    prices = day_prices(DAYS[0], {1: 10.0, 5: 100.0})
+    right = backtest_prices.backtest(MODEL, DAYS[:1], prices, forecast_of(prices), naive="midday")
+    assert right["rows"][0]["forecast_only"] == "night" and right["forecast_only_eur"] == 800.0
+    assert right["naive"] == "midday" and right["naive_eur"] == -50.0  # the naive action is given, not recomputed
+    wrong = backtest_prices.backtest(MODEL, DAYS[:1], prices, forecast_of(prices, swap=True))
+    assert wrong["rows"][0]["forecast_only"] != "night" and wrong["forecast_only_eur"] <= 0
+    assert "Forecast only" in backtest_prices.show(right, "X", DAYS[0], DAYS[0])
+
+
+def test_the_last_whole_day_skips_a_day_with_a_missing_quarter_hour():
+    prices = {**day_prices(DAYS[0], {}), **day_prices(DAYS[1], {}), **day_prices(DAYS[2], {})}
+    assert backtest_prices.last_whole_day(MODEL, prices, DAYS[0]) == DAYS[2]
+    prices.pop(max(prices))
+    assert backtest_prices.last_whole_day(MODEL, prices, DAYS[0]) == DAYS[1]

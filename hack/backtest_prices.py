@@ -1,10 +1,13 @@
 """The prices backtest: what the battery would have earned on PRICE_DE_LU under each policy (PREREG-PRICES.md, 6).
 
     uv run python -m hack.backtest_prices              # development days, 1 October 2025 to 15 October 2026
+    uv run python -m hack.backtest_prices --held-back  # once, when PREREG-PRICES.md is in force
 
-Rows so far: every action of config/battery.toml taken every day (the naive policy is the one that earned most),
-perfect hindsight over the list (`battery.best_action`), and the ceiling (`battery.best_free_plan`), which is not a
-policy. The forecast-only and agent rows come next.
+Rows: every action of config/battery.toml taken every day (the naive policy is the one that earned most on
+development days, and stays that one on held-back days), perfect hindsight over the list (`battery.best_action`),
+the ceiling (`battery.best_free_plan`, not a policy), and forecast only: the action with the highest median on
+Timestral's forecast, on the last --forecast-days days, when the forecast service answers. The agent's row comes
+next.
 
 Prices come from hack.points. When ClickHouse does not answer, from data/history/prices/<series>.json as
 scripts/pull_prices.py saved it. Either way nothing after the development period is read without --held-back.
@@ -19,6 +22,8 @@ from hack import battery, clickhouse
 
 SERIES = "PRICE_DE_LU"
 DEV_FIRST, DEV_LAST = date(2025, 10, 1), date(2026, 10, 15)
+NAMED = [date(2026, 12, 3), date(2026, 12, 4)]  # reported by name whatever happened on them (PREREG-PRICES.md, 6)
+PREREG = Path(__file__).resolve().parent.parent / "PREREG-PRICES.md"
 FILES = Path(__file__).resolve().parent.parent / "data" / "history" / "prices"
 
 
@@ -41,8 +46,22 @@ def days(first: date, last: date) -> list[date]:
     return [first + timedelta(n) for n in range((last - first).days + 1)]
 
 
-def backtest(model: dict, day_list: list[date], prices) -> dict:
-    """Per day, the euros of every action, hindsight's choice and the ceiling; and the totals."""
+def forecast_steps(day: date, model: dict) -> list[dict]:
+    """Timestral's forecast for delivery day `day`: price_forecast.steps_for once it is on main, until then
+    forecast.fetch_forecast from the last quarter-hour of the day before. Both need the stack's ClickHouse."""
+    try:
+        from hack import price_forecast
+        return price_forecast.steps_for(day, SERIES)
+    except ImportError:
+        from hack import forecast
+        times = battery.quarter_hours(day, model["battery"])
+        return forecast.fetch_forecast(SERIES, times[0] - battery.STEP, horizon=len(times))
+
+
+def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: str | None = None) -> dict:
+    """Per day, the euros of every action, hindsight's choice, the ceiling and, given a `forecaster`
+    (day -> forecast rows), the forecast-only choice: the action with the highest median. Then the totals.
+    `naive` is the action named on development days; without it, the one that earned most on `day_list`."""
     rows = []
     prices = dict(prices)
     for day in day_list:
@@ -50,14 +69,22 @@ def backtest(model: dict, day_list: list[date], prices) -> dict:
         today = {at: prices.get(at) for at in battery.quarter_hours(day, model["battery"])}
         worth = battery.values(model, day, today)
         best = max(worth, key=worth.get)  # the first in the file on a tie, as battery.best_action
-        rows.append({"day": day, "values": worth, "hindsight": best,
-                     "ceiling": battery.best_free_plan(model, day, today)["value"]})
+        row = {"day": day, "values": worth, "hindsight": best,
+               "ceiling": battery.best_free_plan(model, day, today)["value"]}
+        if forecaster:
+            median = {action: case["median"]
+                      for action, case in battery.forecast_values(model, day, forecaster(day)).items()}
+            row["forecast_only"] = max(median, key=median.get)  # ties to the first in the file
+        rows.append(row)
     totals = {action["id"]: round(sum(row["values"][action["id"]] for row in rows), 2) for action in model["action"]}
-    naive = max(totals, key=totals.get)
-    return {"rows": rows, "totals": totals, "naive": naive,
-            "naive_eur": totals[naive],
-            "hindsight_eur": round(sum(row["values"][row["hindsight"]] for row in rows), 2),
-            "ceiling_eur": round(sum(row["ceiling"] for row in rows), 2)}
+    naive = naive or max(totals, key=totals.get)
+    out = {"rows": rows, "totals": totals, "naive": naive,
+           "naive_eur": totals[naive],
+           "hindsight_eur": round(sum(row["values"][row["hindsight"]] for row in rows), 2),
+           "ceiling_eur": round(sum(row["ceiling"] for row in rows), 2)}
+    if forecaster:
+        out["forecast_only_eur"] = round(sum(row["values"][row["forecast_only"]] for row in rows), 2)
+    return out
 
 
 def show(result: dict, series: str, first: date, last: date) -> str:
@@ -74,6 +101,8 @@ def show(result: dict, series: str, first: date, last: date) -> str:
     lines.append("| Policy | Euros |")
     lines.append("| --- | ---: |")
     lines.append(f"| Naive: {result['naive']} every day | {result['naive_eur']:,.2f} |")
+    if "forecast_only_eur" in result:
+        lines.append(f"| Forecast only: highest median of Timestral's forecast | {result['forecast_only_eur']:,.2f} |")
     lines.append(f"| Perfect hindsight over the list | {result['hindsight_eur']:,.2f} |")
     lines.append(f"| Ceiling: best free pair of blocks (not a policy) | {result['ceiling_eur']:,.2f} |")
     lines.append("")
@@ -83,11 +112,52 @@ def show(result: dict, series: str, first: date, last: date) -> str:
     return "\n".join(lines)
 
 
+def last_whole_day(model: dict, prices: dict, after: date) -> date:
+    """The last local day after `after` whose every quarter-hour has a price."""
+    day = max(prices).date()
+    while day > after and any(prices.get(at) is None for at in battery.quarter_hours(day, model["battery"])):
+        day -= timedelta(1)
+    return day
+
+
+def named_days(result: dict) -> str:
+    lines = ["", "Named days:"]
+    for row in result["rows"]:
+        if row["day"] in NAMED:
+            chosen = {"naive": result["naive"], "hindsight": row["hindsight"],
+                      **({"forecast only": row["forecast_only"]} if "forecast_only" in row else {})}
+            lines.append(f"  {row['day']}: " + ", ".join(f"{policy} {action} {row['values'][action]:,.2f}"
+                                                          for policy, action in chosen.items()))
+    return "\n".join(lines)
+
+
 def main() -> None:
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--forecast-days", type=int, default=60,
+                        help="the last N development days get the forecast-only row (default 60, as vertical 1)")
+    parser.add_argument("--held-back", action="store_true",
+                        help="the days after 15 October 2026, once; refused until PREREG-PRICES.md is in force")
+    args = parser.parse_args()
+    if args.held_back and "Status: in force" not in PREREG.read_text().splitlines():
+        raise SystemExit("REFUSED: PREREG-PRICES.md is not in force. No held-back price is read.")
     model = battery.load()
-    prices = load_prices(SERIES, DEV_FIRST, DEV_LAST, model)
-    print(show(backtest(model, days(DEV_FIRST, DEV_LAST), prices), SERIES, DEV_FIRST, DEV_LAST))
+    year = backtest(model, days(DEV_FIRST, DEV_LAST), load_prices(SERIES, DEV_FIRST, DEV_LAST, model))
+    first, last = DEV_LAST - timedelta(args.forecast_days - 1), DEV_LAST
+    if args.held_back:
+        prices = load_prices(SERIES, DEV_LAST + timedelta(1), date.today() + timedelta(1), model)
+        first, last = DEV_LAST + timedelta(1), last_whole_day(model, prices, DEV_LAST)
+    else:
+        print(show(year, SERIES, DEV_FIRST, DEV_LAST))
+        print()
+        prices = load_prices(SERIES, first, last, model)
+    try:
+        result = backtest(model, days(first, last), prices, lambda day: forecast_steps(day, model), year["naive"])
+    except (urllib.error.URLError, OSError) as error:
+        print(f"Forecast only, {first} to {last}: not run, no forecast service ({type(error).__name__}).")
+        if not args.held_back:
+            return
+        result = backtest(model, days(first, last), prices, naive=year["naive"])
+    print(show(result, SERIES, first, last) + (named_days(result) if args.held_back else ""))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,20 @@
+PRICE_DE_LU, delivery days 2025-10-01 to 2026-10-15: 380 days. Euros, one cycle a day at most.
+
+| Action taken every day | Euros | Days it was hindsight's choice |
+| --- | ---: | ---: |
+| hold | 0.00 | 0 |
+| night_to_morning | 9,096.47 | 52 |
+| night_to_evening | 132,441.92 | 91 |
+| midday_to_evening (naive) | 342,487.36 | 177 |
+| midday_to_late_evening | 271,337.60 | 60 |
+
+| Policy | Euros |
+| --- | ---: |
+| Naive: midday_to_evening every day | 342,487.36 |
+| Perfect hindsight over the list | 405,162.63 |
+| Ceiling: best free pair of blocks (not a policy) | 455,062.99 |
+
+Achievable gain (hindsight minus naive): 62,675.27 EUR.
+Share of the ceiling the list reaches: 89.0%.
+
+Forecast only, 2026-08-17 to 2026-10-15: not run, no forecast service (URLError).

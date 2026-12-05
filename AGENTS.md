@@ -132,7 +132,7 @@ series, no Mistral, no Langfuse. A test that needs the loaded series skips there
 | `hack/` | The loop: `forecast`, `agent`, `tools` and `server` (what a model can call), `store` (proposals and the gate, in SQL), `decide` (the person's path), `tracing`, `backtest` and `policies` |
 | `config/` | `actions.toml` (task text and action catalogue), `costs.toml` (cost table), `librechat.yaml` |
 | `sql/` | Tables for the series and the proposals; the forecast query |
-| `compose/` | `stack.override.yml`: loopback ports and LibreChat's wiring, laid over the upstream stack |
+| `compose/` | `stack.override.yml`: loopback ports and LibreChat's wiring, laid over the upstream stack. `librechat-brand/`: the chat's image, LibreChat's own plus `brand/` and one stylesheet, `chat.css` |
 | `scripts/` | `up.sh`, `down.sh`, `check.sh`, the gauge downloads and loader, and `guard.py` |
 | `tests/` | Run against the real ClickHouse, in a scratch database |
 | `data/` | Gauge readings and the agent's kept answers. `data/history/` and `data/cache/forecast/` are not in git |

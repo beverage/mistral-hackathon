@@ -66,6 +66,17 @@ if [ -z "${MISTRAL_API_KEY:-}" ]; then
   echo "NOTE: MISTRAL_API_KEY is not set in this shell. LibreChat will have no Mistral key." >&2
 fi
 
+# The chat's image is built here (compose/librechat-brand/): LibreChat's own, named by digest, with brand/ and
+# one stylesheet added. It is built on every start, so that a change to brand/ or to the stylesheet shows after
+# this script. With nothing changed the build is the layer cache, about a second. The base is on this machine
+# already and a digest cannot move, so this is not the build the --build flag guards against. If it fails, the
+# stack starts from the image of an earlier build.
+chat_image_start=$SECONDS
+echo "== chat image"
+stack_compose build librechat \
+  || echo "NOTE: the chat's image was not built again; the one from an earlier build is started." >&2
+echo "== chat image: $((SECONDS - chat_image_start)) s"
+
 # No --wait here: the stack has a one-shot container that exits when done.
 step "agentic data stack" stack_compose up -d
 

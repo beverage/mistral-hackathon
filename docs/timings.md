@@ -941,3 +941,26 @@ same quarter-hour yesterday and 53.6 for a week before). Its q10-q90 band holds 
 - **`scripts/load_prices.py` sent no credentials**, so it failed on Cloud. It now sends the same two headers as
   `hack/clickhouse.py`.
 - Not run: the full development year from 13 November 2025, and France.
+
+## The chat in our look (Saturday 5 December 2026, 13:28 to 13:43)
+
+Vertical 3's step 9, `compose/librechat-brand/`. It was tried in a throwaway LibreChat on a port and a database
+of its own, with a second MCP server writing to a scratch database. The demo stack was not restarted.
+
+- Building the chat's image through Compose: about a second, with the layer cache or without it. The base is
+  the digest in the table of image digests above, already on this laptop. A laptop that holds another
+  `librechat:latest` pulls it once.
+- **LibreChat's theme is not all variables**, as the kick-off page assumed. v0.8.7 has its gray scale and its
+  theme colours as variables, and a third set read as `hsl(var(--name))`. But 66 gray and 37 green utility
+  classes have the colour compiled in. The stylesheet sets the variables and overrides the few such classes
+  seen on the demo's screens. A screen off the demo's path may still show a stock gray.
+- **A stylesheet cannot switch the dark theme on.** The dark styles hang on a class that LibreChat's own code
+  puts on the page, from a key in the browser's storage. The image's page sets that key before the app starts:
+  one line of script, the only part of the restyle that is not a stylesheet.
+- **LibreChat lets a browser keep a stylesheet for two days** (`max-age=172800`). The three links carry a hash
+  of the stylesheets' contents, so a changed look shows at the next load.
+- **From a worktree, Compose puts the build context in the primary checkout**: two folders up from the stack's
+  directory, which is the primary's `vendor/`. The image was built from the worktree with `docker build`, and
+  through a Compose file of the same two keys.
+- Not done: our logo and favicon in place of LibreChat's (there is no square mark yet); the build with the
+  network off; the demo stack started from the new image, which is a person's `./scripts/up.sh`.

@@ -1,6 +1,6 @@
 # Pre-registration of the prices backtest
 
-Status: draft
+Status: in force
 
 What the backtest on day-ahead electricity prices measures and how, written before anything ran on the held-back
 days. It is not in force. Alex puts it in force by settling what is still open in section 9, changing the status

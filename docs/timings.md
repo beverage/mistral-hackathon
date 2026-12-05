@@ -1031,3 +1031,26 @@ All on the laptop, at the venue, against the remote ClickHouse unless it says lo
   statements (`hack/price_forecast.py`, vertical 1's). Was 21 s.
 - Not run: a server that closes the kept connection by itself between two statements. The tests close it from
   this end; the idle limit of 5 s is under both servers' 10 s and 30 s.
+
+## The held-back days (Saturday 5 December 2026, 14:50 to 15:15)
+
+`PREREG-PRICES.md` in force (#37). Then, on ClickHouse Cloud:
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `load_prices.py --held-back` | 1.6 s | `PRICE_DE_LU` to 5 Dec 22:45 UTC, 41,380 rows, no gap |
+| `load_weather.py --held-back` | a few seconds | nine `WX_` series to 5 Dec 23:45 UTC, 41,952 rows each (#40) |
+| 51 days, arm `with_weather`, laptop GPU | 2 min 43 s | `scripts/local_timestral_weather.py --last 2026-12-05 --days 51` |
+| 51 days, arm `prices_only`, laptop GPU | under 3 min | the same with `--no-weather` |
+| `--load-local`, then `--days 51` scored | about 30 s per arm | |
+
+| 16 Oct to 5 Dec, 51 days, 4,900 quarter-hours, EUR/MWh | prices only | with weather | yesterday | a week before |
+| --- | --- | --- | --- | --- |
+| Mean absolute error | 36.76 | 39.48 | 55.26 | 86.33 |
+| Inside q10-q90 (80% expected) | 73.9% | 70.3% | | |
+
+- **Surprise:** the weather loses on the held-back days, +2.72, 90% interval [+0.69, +4.97], where it won on the
+  year (-1.29). The agent and the backtest read `prices_only`, the default of `price_forecast.steps_for`.
+- Exploratory, not in `PREREG-PRICES.md` (#43): the forecast's chosen action is hindsight's on 29 of 51 days and
+  keeps 43,989 EUR of hindsight's 48,233; the naive `midday_to_evening` keeps 12,136.
+- The weather file had no gap to 5 December: it was pulled on the day.

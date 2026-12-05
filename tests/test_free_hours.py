@@ -3,7 +3,7 @@ import random
 from datetime import date, datetime, timedelta
 
 from hack import battery
-from scripts.free_hours import free_on_forecast
+from scripts.free_hours import free_on_forecast, yesterday_plan
 
 STEP = timedelta(minutes=15)
 DAY, MIDNIGHT = date(2026, 11, 20), datetime(2026, 11, 19, 23, 0)  # winter time: Berlin is UTC+1
@@ -33,3 +33,10 @@ def test_a_flat_forecast_holds():
     model = battery.load()
     flat = {MIDNIGHT + n * STEP: 50.0 for n in range(96)}
     assert free_on_forecast(model, DAY, steps(flat), flat) == 0.0
+
+
+def test_yesterday_plan_on_a_day_like_yesterday_earns_the_ceiling():
+    model, bumpy = battery.load(), random.Random(3)
+    day = [bumpy.uniform(-40.0, 160.0) for _ in range(96)]
+    known = {MIDNIGHT + n * STEP: day[n % 96] for n in range(-96, 96)}  # yesterday, then the same today
+    assert yesterday_plan(model, DAY, known) == battery.best_free_plan(model, DAY, known)["value"]

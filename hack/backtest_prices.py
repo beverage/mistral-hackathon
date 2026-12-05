@@ -39,10 +39,11 @@ def load_prices(series: str, first: date, last: date, model: dict) -> dict[datet
     """UTC time without a zone -> EUR/MWh, for the local days `first` to `last`."""
     start, end = battery.quarter_hours(first, model["battery"])[0], battery.quarter_hours(last, model["battery"])[-1]
     try:
-        rows = clickhouse.rows("SELECT toString(ts) AS ts, value FROM hack.points WHERE series = {s:String} "
+        # the text gets its own name: aliased `ts`, it would shadow the column in WHERE and ClickHouse refuses
+        rows = clickhouse.rows("SELECT toString(ts) AS at, value FROM hack.points WHERE series = {s:String} "
                                "AND ts BETWEEN {a:DateTime} AND {b:DateTime}",
                                {"s": series, "a": f"{start:%Y-%m-%d %H:%M:%S}", "b": f"{end:%Y-%m-%d %H:%M:%S}"})
-        return {datetime.fromisoformat(row["ts"]): row["value"] for row in rows}
+        return {datetime.fromisoformat(row["at"]): row["value"] for row in rows}
     except (urllib.error.URLError, OSError):
         raw = json.loads((FILES / f"{series}.json").read_text())
         known = {datetime.fromtimestamp(stamp, timezone.utc).replace(tzinfo=None): price
@@ -114,6 +115,13 @@ def agent_answers(day_list: list[date], ask: bool) -> dict[date, dict]:
             if ask:
                 tracing.flush()
     return found
+
+
+def spread(day_list: list[date], n: int | None) -> list[date]:
+    """`n` days evenly spread over `day_list`, the first included; all of them when `n` is None or too large."""
+    if not n or n >= len(day_list):
+        return day_list
+    return [day_list[len(day_list) * k // n] for k in range(n)]
 
 
 def backtest(model: dict, day_list: list[date], prices, forecaster=None, naive: str | None = None,
@@ -235,6 +243,8 @@ def main() -> None:
                         help="the last N development days get the forecast-only row (default 60, as vertical 1)")
     parser.add_argument("--ask-agent", action="store_true",
                         help="run the agent on the forecast days it has no kept answer for: calls Mistral, costs money")
+    parser.add_argument("--agent-sample", type=int,
+                        help="ask the agent on N days evenly spread over the forecast days, not on all of them")
     parser.add_argument("--held-back", action="store_true",
                         help="the days after 15 October 2026, once; refused until PREREG-PRICES.md is in force")
     args = parser.parse_args()
@@ -267,7 +277,7 @@ def main() -> None:
             forecaster = None
             result = backtest(model, days(first, last), prices, naive=year["naive"])
     print(show(result, SERIES, first, last) + (named_days(result) if args.held_back else ""))
-    answers = agent_answers(days(first, last), args.ask_agent)
+    answers = agent_answers(spread(days(first, last), args.agent_sample), args.ask_agent)
     print()
     if not answers:
         print(f"Agent, {first} to {last}: not run, no kept answer (--ask-agent runs it, and costs money).")

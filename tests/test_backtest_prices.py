@@ -85,3 +85,9 @@ def test_the_agent_row_scores_its_kept_answers_counts_a_missing_proposal_as_hold
     assert "Runs without a valid proposal, scored as hold: 1." in text
     assert "Risk checker's flags: 1; the flagged proposals earned 800.00 EUR" in text
     assert "| 2026-09-02 | hold | 0.00 | 900.00 | 900.00 |" in text and "Misses: 1 days" in text
+
+
+def test_a_sample_is_spread_over_the_days_from_the_first():
+    days = backtest_prices.days(date(2026, 1, 1), date(2026, 1, 10))
+    assert backtest_prices.spread(days, 5) == days[::2]
+    assert backtest_prices.spread(days, None) == days and backtest_prices.spread(days, 20) == days

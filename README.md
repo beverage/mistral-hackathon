@@ -1,7 +1,12 @@
 # Ahead of Time: forecast, then prescribe
 
-Plumbing for the Mistral × ClickHouse hackathon (Paris, 5 December 2026). The idea is not chosen yet; this repo
-proves the loop on one laptop so that Saturday's work is the idea, not the setup.
+For the Mistral × ClickHouse hackathon (Paris, 5 December 2026). A battery of 10 MWh in Germany-Luxembourg sells
+on the day-ahead market. Each day, Timestral forecasts tomorrow's price from SQL in ClickHouse, Mistral Large 4
+proposes one of five actions for the battery, a second agent reviews it, and a person approves or rejects it. An
+approved action is recorded as a dry run, and every run is traced in Langfuse. Nothing trades.
+
+The loop was first proven on the Rhine water level at Kaub, before the event. That work stays in the repo, and
+its sections below are marked as the Rhine's.
 
 `HANDOFF.md` holds the rules, the loop to prove, the milestones and the working rules. Read it first.
 `docs/handback.md` is where things stood on Friday evening: what broke, and what is left for Saturday, in order.
@@ -30,15 +35,14 @@ For a team member who has this repo and nothing else. The repo is private on Git
    ./scripts/check.sh
    ```
 
-4. Get the test data: 413 MB, about a minute. `--accept-terms` is your tick under the source's terms of use
-   (see Test data).
+4. Get the prices of Germany-Luxembourg: one request, under 1 MB (see Prices).
 
    ```bash
-   uv run python -I scripts/pull_pegel_history.py --accept-terms
+   uv run python -I scripts/pull_prices.py
    ```
 
    ```bash
-   uv run python -I scripts/load_series.py
+   uv run python -I scripts/load_prices.py PRICE_DE_LU
    ```
 
 5. Start our MCP server in a terminal of its own and leave it running. Then restart LibreChat, which connects
@@ -56,16 +60,20 @@ For a team member who has this repo and nothing else. The repo is private on Git
 
    | Command or address | What it shows |
    | --- | --- |
-   | `uv run pytest` | 44 tests, about 6 s, no call to Mistral |
-   | `uv run python -m hack.agent` | One agent run: a forecast, a proposal, a trace. Two calls to Mistral |
+   | `uv run pytest` | The tests, a few seconds, no call to Mistral |
+   | `uv run python -m hack.agent` | One run on 15 October 2026: a forecast, the planner's proposal, the critic's review, a trace. A few calls to Mistral |
    | `uv run python -m hack.decide` | The pending proposals; see Proposals and the approval gate |
    | `http://localhost:3080` | LibreChat; see Chat surface |
    | `http://localhost:3000` | Langfuse, with the traces of your own runs |
 
 - **Nothing is shared between laptops.** `up.sh` generates the logins and the Langfuse keys on each machine
   (`vendor/agentic-data-stack/.env`), so each person sees only their own traces and proposals.
-- **Step 4 loads the development period only**, up to 15 October 2026. The backtest's result on the held-back
-  period needs one more load; see Backtest.
+- **Step 4 loads the development period only**, up to 15 October 2026. Later prices are held back until
+  `PREREG-PRICES.md` is in force; see Backtest.
+- **ClickHouse Cloud** can stand in for the local ClickHouse: set `CLICKHOUSE_URL`, `CLICKHOUSE_USER` and
+  `CLICKHOUSE_PASSWORD` in `.env` (`.env.example` names them). Cloud has no `aiForecast`, so it can serve the
+  forecasts already stored there but cannot make a new one: `get_forecast` fails on a day that is not stored.
+  The venue's network blocks port 8443, so Cloud is reached on 443.
 - **Tried on one kind of machine only**: an Apple Silicon Mac with Docker Desktop. On Linux, LibreChat will
   probably not reach the MCP server of step 5 as configured; the rest should work.
 - A fresh pull may bring newer images than the ones this was tested with. The digests of 3 December are in
@@ -129,63 +137,73 @@ The backtest's table came out the same on 26.8.55.16; see `docs/timings.md`, "Co
 
 There are two ClickHouse servers. The forecast functions (`aiForecast` and friends) exist only in the one on 8125.
 
-## Test data
+## Prices
 
-The flow test's default series is the Rhine water level at Kaub (`HANDOFF.md`, section 7), with three gauges
-upstream of it: Maxau, Worms and Mainz. Each has water level (`W`, cm) and discharge (`Q`, m³/s) every 15 minutes.
+The series is `PRICE_DE_LU`: the day-ahead price of Germany-Luxembourg in EUR/MWh, one price every 15 minutes,
+in UTC, since 1 October 2025, when the auction moved from hourly to 15-minute products.
 
 ```bash
-uv run python -I scripts/pull_pegel.py
-uv run python -I scripts/pull_pegel_history.py --accept-terms
-uv run python -I scripts/load_series.py
+uv run python -I scripts/pull_prices.py
+uv run python -I scripts/load_prices.py PRICE_DE_LU
 ```
 
 | Script | What it does | Where it lands |
 | --- | --- | --- |
-| `pull_pegel.py` | Saves the API's last 31 days, unchanged, with a manifest | `data/raw/pegelonline/<UTC time>/`, committed |
-| `pull_pegel_history.py` | Downloads everything since 1 January 2000 (413 MB, 35 s) | `data/history/pegelonline/`, git-ignored |
-| `load_series.py` | Loads the history into ClickHouse, **up to 15 October 2026 only** (28 s) | table `hack.points` on port 8125 |
+| `pull_prices.py` | Downloads both zones' prices in one request, with a manifest. `--check` checks what is on disk | `data/history/prices/`, git-ignored |
+| `load_prices.py` | Loads the named series into ClickHouse, **up to 15 October 2026 only**. Safe to re-run | table `hack.points` |
 
-- **Source:** PEGELONLINE, the German waterways administration (WSV), `https://www.pegelonline.wsv.de`. No key.
-- **Licence:** Datenlizenz Deutschland Zero 2.0 (`DL-DE->Zero-2.0`), per PEGELONLINE's terms of use of
-  21 May 2024, read on 3 December 2026. Copying, changing, combining and passing on are allowed, for commercial
-  use too, with no attribution required. The history download asks you to accept those terms; that is what
-  `--accept-terms` means.
-- **Quality:** the readings are unchecked raw data, and WSV accepts no liability for them.
-- **Held back:** readings after 15 October 2026 are the backtest's unseen period (`HANDOFF.md`, M5). Nothing is
-  tuned on them, and nothing runs on them before `PREREG.md` is in force. The loader skips them unless given
-  `--held-back`, so they are on disk but not in the database (see Backtest).
-- `./scripts/down.sh --volumes` deletes `hack.points`. Run `load_series.py` again afterwards.
+- **Source:** Energy-Charts (Fraunhofer ISE), `https://api.energy-charts.info/price`. No key.
+- **Licence:** CC BY 4.0, Bundesnetzagentur | SMARD.de. Name them wherever the prices are shown.
+- **Held back:** prices after 15 October 2026 are the prices backtest's unseen period. Nothing is tuned on
+  them. `load_prices.py --held-back` refuses until `PREREG-PRICES.md` is in force and committed; it is a draft.
+- **Nothing is cleaned.** Negative prices and spikes are real and stay. A missing price is left out, not filled.
+- **France is cut** (`docs/decisions/`). `pull_prices.py` still downloads `PRICE_FR`; nobody forecasts, scores or
+  backtests it.
+- `hack.points` also holds the Rhine gauges and the Texas load from earlier ideas. The loop does not read them.
+- `./scripts/down.sh --volumes` deletes `hack.points`. Run `load_prices.py` again afterwards.
 
 ## Forecast from SQL
 
-One query fetches a series' recent readings and returns Timestral's quantile forecast:
+One forecast per delivery day, a local day in Europe/Berlin, made from the 4,096 prices before it:
 
 ```bash
-curl -sS 'http://127.0.0.1:8125/?param_series=KAUB_W&param_asof=2026-10-08%2003:00:00&param_context=4096&param_horizon=96&param_step_s=900' --data-binary @sql/forecast.sql
+uv run python -m hack.price_forecast --day 2026-10-15
 ```
 
-It returns one row per future step: median, 10% and 90% quantiles, and the 1% and 99% tails. The model service
-accepts at most 8,192 readings of history and 256 steps ahead. `uv run python scripts/time_forecast.py` times it
-across context lengths and horizons; results are in `docs/timings.md`.
+`hack/price_forecast.py` hands the prices to Timestral through the SQL function `aiForecastMultivariate`
+(`sql/forecast_weather.sql`, with no weather series) and keeps the answer in `hack.forecast_steps`: one row per
+quarter-hour, with the median, the 10% and 90% quantiles and the 1% and 99% tails. A day already stored is read,
+not made again. `--days 60` makes the last 60 development days and prints the error table.
+
+- **On development days** (17 August to 15 October 2026), Timestral's median misses by 29.4 EUR/MWh on average,
+  against 43.1 for "the same quarter-hour yesterday" and 53.6 for "a week before". Its 10% to 90% band holds 69%
+  of the prices, not 80%. The table is `docs/forecast-prices-dev.txt`.
+- The model service accepts at most 8,192 prices of history and 256 steps ahead.
+- `sql/forecast.sql` is the Rhine's query, one series at a time:
+  `uv run python scripts/time_forecast.py` times it; results are in `docs/timings.md`.
 
 ## Agent loop
 
-Mistral Large 4 reads a forecast and proposes one action from `config/actions.toml`. It needs `MISTRAL_API_KEY`,
-exported in your shell or set in `.env`; every `hack` command reads `.env` itself.
+Two agents run one after the other, both Mistral Large 4: the planner proposes one action for the battery, and
+the critic reviews it. It needs `MISTRAL_API_KEY`, exported in your shell or set in `.env`; every `hack` command
+reads `.env` itself. `docs/architecture.md` has the whole loop, with the chat agent as the third.
 
 ```bash
 uv run python -m hack.agent
-uv run python -m hack.agent --runs 5 --effort low
+uv run python -m hack.agent --day 2026-10-01 --runs 5 --effort low
 ```
 
-- The model has two tools. `get_forecast` returns the forecast for the series and time the run was started
-  with; the model can change neither. `propose_action` stores an action id, a reason and the figures it relied
-  on as a pending proposal.
-- A proposal is stored only if the action is in the catalogue and every figure is one the model was shown.
-  Otherwise the model is told why and may try again, up to six model calls.
-- `--effort` is Large 4's reasoning effort: `low`, `medium` or `high` (its default). Low takes about 4 s a run,
-  high about 19 s.
+- **The planner** is given the task text (`config/actions.toml`) and two tools. `get_forecast` returns, for the
+  delivery day the run was started with, what each of the five actions in `config/battery.toml` is forecast to
+  earn in a median, a low and a high case, and the cheapest and dearest stretch of the day. `propose_action`
+  stores an action id, a reason and the figures it relied on as a pending proposal.
+- A proposal is stored only if the action is in `config/battery.toml` and every figure is one the planner was
+  shown. Otherwise it is told why and may try again, up to six model calls.
+- **The critic** reviews the proposal. A rule makes its verdict: `concern` when the action loses money in the low
+  case, `agree` otherwise. One more Mistral call, with no tools, writes the note a person reads beside it. The
+  verdict blocks nothing. `--no-critic` skips it.
+- `--day` is the delivery day (default 15 October 2026); each further run goes back one day. `--effort` is
+  Large 4's reasoning effort: `low`, `medium` or `high` (its default).
 - Each run prints the address of its Langfuse trace. `--tag NAME` tags the trace.
 
 ## Proposals and the approval gate
@@ -231,9 +249,11 @@ is in `vendor/agentic-data-stack/.env` (see Secrets).
 | In the trace | What it is | Written by |
 | --- | --- | --- |
 | `agent-run` | The run: series, time and effort in; proposal id and action out | `hack/agent.py` |
-| `mistral-chat`, one per model call | A generation: messages, answer, token counts, reasoning effort | `hack/agent.py` |
+| `mistral-chat`, one per model call | A generation: messages, answer, token counts, reasoning effort, and its cost from `config/prices.toml` | `hack/agent.py` |
 | `get_forecast`, `propose_action` | The tool calls, with arguments and results | `hack/tools.py` |
-| `timestral-forecast`, inside `get_forecast` | The forecast: model, horizon, context and a summary of the result | `hack/forecast.py` |
+| `proposer`, `risk-checker` | The planner and the critic, each holding its own `mistral-chat` generations | `hack/agent.py` |
+| `timestral-forecast`, inside `get_forecast` | The forecast: model, delivery day and a summary of the result | `hack/tools.py` |
+| scores `forecast_eur`, `low_case_eur`, `critic_verdict` | What the proposed action is forecast to earn in the median and the low case, and the critic's verdict | `hack/agent.py` |
 | score `human_decision` | `approved` or `rejected`; the comment says who, when and what the dry run logged | `hack/decide.py` |
 
 - The proposal row keeps its trace id (`proposals.trace_id`), which is how `hack.decide` finds the trace.
@@ -242,7 +262,7 @@ is in `vendor/agentic-data-stack/.env` (see Secrets).
 - To score how a decision turned out, later:
 
 ```bash
-uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "level fell 9 cm, as forecast"
+uv run python -m hack.score p-1a2b3c4d outcome 0.8 --comment "earned close to the median forecast"
 ```
 
 - **Where traces go** is three lines in `.env`: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`.
@@ -289,20 +309,19 @@ Then, in the browser (the login is in `vendor/agentic-data-stack/.env`, see Secr
 1. Open `http://localhost:3080` and sign in.
 2. In the model menu choose **Mistral**, then `mistral-large-4`.
 3. Under the message box open **MCP Servers** and tick **hack**.
-4. Ask, for example: "Get the forecast for KAUB_W for the next 48 hours and propose one action."
+4. Ask, for example: "Get the forecast for PRICE_DE_LU on 15 October 2026 and propose one action for the battery."
 5. Decide on the proposal in a terminal: `uv run python -m hack.decide`.
 
-**Tested with one chat** (Alex, 4 December 2026, 14:43): the model called `get_forecast` and `propose_action`, the
+**Tested with one chat**, on the Rhine series (Alex, 4 December 2026, 14:43): the model called `get_forecast` and `propose_action`, the
 proposal was stored as pending with `proposed_by = mcp`, and the answer took 32 s with three calls to Mistral.
 At 15:52 Alex approved that proposal with `hack.decide`; the dry run and the score on its trace were recorded.
 
-- The forecast starts from the newest reading in the database, not from the wall clock.
 - The MCP timeout is 60 s (`timeout` in `config/librechat.yaml`). A forecast takes about half a second.
 - A chat is traced twice, in the same Langfuse project: LibreChat sends one trace of the conversation turn
   (`AgentRun`, tags `librechat` and `agent`, with the Mistral calls and their token counts), and our server
   sends one trace per tool call. Nothing ties them together.
-- **The model in the chat does not see the cost table.** That is in the task text of `hack/agent.py`, not in the
-  MCP tools. So a chat reasons about the level alone, and it is not the agent the backtest measured.
+- **The chat agent is not the planner.** It gets the tools and two sentences of instruction, not the task
+  text, and no critic reviews its proposals. So it is not the agent the backtest measures.
 - **The first word of each piece of the answer is missing** in the chat ("got the forecast" for "I got the
   forecast"). Mistral sends the last piece of its reasoning and the first piece of the answer in one streamed
   delta, and LibreChat drops it. The reasoning cannot be switched off for this model. Not fixed; see
@@ -316,7 +335,28 @@ At 15:52 Alex approved that proposal with `hack.decide`; the dry run and the sco
 
 ## Backtest
 
-`PREREG.md` fixes what the backtest measures and what counts as better. It has been in force since
+### Prices
+
+`hack/backtest_prices.py` says what the battery would have earned on `PRICE_DE_LU` under each policy: the same
+action every day (naive), the forecast's best action (forecast only), the agent, and perfect hindsight.
+`PREREG-PRICES.md` fixes what it measures; it is a draft, so only development days have run.
+
+```bash
+uv run python -m hack.backtest_prices
+```
+
+The development table is `docs/backtest-prices-dev.txt`. Those days are the ones the actions were chosen on, so
+they are not the result. The result is the held-back run, made once with the pre-registration in force:
+
+```bash
+uv run python -m hack.backtest_prices --held-back
+```
+
+### The Rhine, before the event
+
+The Rhine's readings come from PEGELONLINE (WSV), under Datenlizenz Deutschland Zero 2.0:
+`scripts/pull_pegel_history.py --accept-terms` downloads them (413 MB) and `scripts/load_series.py` loads them up
+to 15 October 2026. `PREREG.md` fixes what the Rhine backtest measures and what counts as better. It has been in force since
 4 December 2026 (commit `10d4d47`), and the held-back run was made once under it. The result:
 
 | | On the held-back period, 16 October to 1 December 2026 |
@@ -410,9 +450,8 @@ the last hackathon, where it worked. `AGENTS.md` is the page agents read; `docs/
   agents off `main` on each laptop, and people keep off it by agreement. To turn the rule on then:
   `gh api -X POST repos/beverage/mistral-hackathon/rulesets --input .github/rulesets/main.json`.
 - **The guard holds agents, not people, and only their edit tools.** A shell command can still write anywhere.
-- **Until Saturday changes go straight to `main`**, with no pull request (Alex, 4 December, 16:58). An agent's
-  edit tools are refused in a checkout on `main` all the same. The agent edits in a worktree and `main` is
-  fast-forwarded to its branch, or its person sets `GUARD_ALLOW_MAIN=1` in the environment the agent starts from.
+- **Changes go through pull requests.** The direct pushes to `main` allowed until Saturday (Alex,
+  4 December, 16:58) are over.
 - **Tried on Friday:** every refusal of the hook, in this checkout and from a worktree; the pre-commit hook
   refusing a staged key; the tests against a plain ClickHouse, 26.3 and 26.8; two test runs at once; the stack
   scripts refusing from a worktree. Figures are in `docs/timings.md`.

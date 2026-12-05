@@ -6,136 +6,109 @@
 <title>Charge Ahead · Battery desk</title>
 <link rel="icon" href="data:,">
 <script>document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #fafaf8; --surface: #fff; --ink: #111111; --muted: #6f6f6b; --line: #e7e6e1;
-    --accent: #ff5b14; --accent-text: #c2410c; /* orange fill; darker orange for small text (AA on white) */
-    --band: rgba(17, 17, 17, .08);
-    --charge: var(--ink); --sell: var(--accent-text); --flag: var(--accent-text); --flag-bg: #fff3eb; --flag-line: #ffd2b8;
-    --panel: #111111; --panel-line: transparent; --soft: #f0efea; --chosen: #fff7f2; --ph: #b2b1aa;
-    --grid: #efeee9; --axis: #cfcec8; --perfect: #e4e3de; --win-charge: rgba(17, 17, 17, .06); --win-sell: rgba(255, 91, 20, .12);
+    --bg: #f6f6f4; --surface: #fff; --ink: #141414; --muted: #6b6b66; --line: #e6e5e0; --soft: #f1f0ec;
+    --accent: #e8590c; --accent-text: #c2410c;
+    --band: rgba(20, 20, 20, .08); --charge: var(--ink); --sell: var(--accent-text); --flag: var(--accent-text); --flag-bg: #fdf0e7;
+    --chosen: #faf6f2; --ph: #b2b1aa; --grid: #efeee9; --axis: #cfcec8; --perfect: #e4e3de;
+    --win-charge: rgba(20, 20, 20, .05); --win-sell: rgba(232, 89, 12, .10);
+    --panel: #141414; --panel-line: transparent;
+    --radius: 10px; --gap: 16px; --pad: 20px; --tile: 188px;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     color-scheme: light;
   }
   :root[data-theme="dark"] {
-    --bg: #0b0b0a; --surface: #141413; --ink: #f2f1ec; --muted: #9a9993; --line: #262624;
-    --accent-text: #ff7a3d; /* lighter orange: AA on near-black */
-    --band: rgba(255, 255, 255, .10);
-    --flag-bg: #2a1608; --flag-line: #5a2a10;
-    --panel: #171715; --panel-line: #2c2c29; --soft: #1f1f1d; --chosen: #1f130b; --ph: #55554f;
-    --grid: #1c1c1a; --axis: #3a3a37; --perfect: #2e2e2b; --win-charge: rgba(255, 255, 255, .06); --win-sell: rgba(255, 91, 20, .16);
+    --bg: #0c0c0b; --surface: #151514; --ink: #efeee9; --muted: #94938d; --line: #262624; --soft: #1e1e1c;
+    --accent: #ff6a26; --accent-text: #ff8a50;
+    --band: rgba(255, 255, 255, .10); --flag-bg: #2a1608;
+    --chosen: #1b1612; --ph: #55554f; --grid: #1d1d1b; --axis: #3a3a37; --perfect: #2e2e2b;
+    --win-charge: rgba(255, 255, 255, .05); --win-sell: rgba(255, 106, 38, .14);
+    --panel: #1f1f1d; --panel-line: #2c2c29;
     color-scheme: dark;
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    --radius: 6px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
   .num { font-variant-numeric: tabular-nums; }
   button { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1, h2, h3, p { margin: 0; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
 
-  /* top bar */
-  .top { display: flex; align-items: center; gap: 24px; width: calc(100% - 64px); max-width: 1136px; margin: 22px auto 0; padding: 12px 0; border-bottom: 1px solid var(--ink); }
-  .top .tagline { font-size: 13px; color: var(--muted); }
-  .theme { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; font-size: 12px; color: var(--muted); cursor: pointer; transition: transform 160ms var(--ease-out); }
-  .theme:active { transform: scale(.97); }
-  @media (hover: hover) and (pointer: fine) { .theme:hover { color: var(--ink); border-color: var(--ink); } }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-stretch: 80%; font-size: 19px; text-transform: uppercase; letter-spacing: -.01em; }
+  /* header */
+  .top { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
   .brand svg { display: block; }
-  .dock { position: fixed; z-index: 5; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 14px; background: var(--panel); color: #fff; border: 1px solid var(--panel-line); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
-  .tabs { display: flex; gap: 6px; }
-  .tabs button { border: 0; background: rgba(255,255,255,.07); padding: 10px 16px; border-radius: 9px; cursor: pointer; color: rgba(255,255,255,.62); font-weight: 500; }
-  .tabs button[aria-selected="true"] { background: #fff; color: #111; }
-  @media (hover: hover) and (pointer: fine) { .tabs button[aria-selected="false"]:hover { color: #fff; } }
-  .top .spacer { flex: 1; }
-  .asset { color: var(--muted); font-size: 13px; }
-  .deadline { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--soft); }
+  .tabs button { border: 0; background: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 500; }
+  .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+  @media (hover: hover) and (pointer: fine) { .tabs button[aria-selected="false"]:hover { color: var(--ink); } }
+  .spacer { flex: 1; }
+  .meta { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 13px; }
+  .deadline { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 500; white-space: nowrap; }
   .deadline i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .theme { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) { .theme:hover { color: var(--ink); border-color: var(--axis); } }
 
-  main { max-width: 1200px; margin: 0 auto; padding: 20px 32px 120px; }
-  .promise { margin: 0 0 2px; font-size: 13px; color: var(--muted); }
-  .context { margin: 18px 0 8px; font-size: 13px; color: var(--muted); }
+  main.wrap { padding-top: 32px; padding-bottom: 48px; }
+  .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .page-head h1 { font-size: 22px; font-weight: 650; letter-spacing: -.015em; }
+  .context, .sub { font-size: 13px; color: var(--muted); }
   .context b { color: var(--ink); font-weight: 600; }
 
-  .card { border-top: 1px solid var(--line); padding: 22px 0; }
-  .card.decide { background: var(--panel); color: #fff; border: 1px solid var(--panel-line); border-radius: var(--radius); padding: 24px; align-self: start; }
-  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-  .step { margin-right: 8px; color: var(--accent-text); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .display { font-weight: 800; font-stretch: 68%; text-transform: uppercase; letter-spacing: -.01em; line-height: .86; }
-  h1, h2, h3 { margin: 0; letter-spacing: -.015em; }
-  h2 { font-size: 21px; font-weight: 750; font-stretch: 72%; text-transform: uppercase; letter-spacing: .01em; }
-  .row { display: grid; gap: 40px; margin-bottom: 8px; }
-  .row.top-grid { grid-template-columns: 1fr 360px; align-items: start; }
-  .row.top-grid > .card:first-child { border-top: 0; padding-top: 8px; }
-  .row.three { grid-template-columns: repeat(3, 1fr); }
-  .row.four { grid-template-columns: repeat(4, 1fr); }
-  .row.two { grid-template-columns: 1fr 1fr; }
-  @media (max-width: 900px) { .row.top-grid, .row.three, .row.four, .row.two { grid-template-columns: 1fr; } .top { flex-wrap: wrap; gap: 4px 16px; width: calc(100% - 32px); margin-top: 16px; } .top .tagline, .top .spacer { display: none; } main { padding: 16px 16px 140px; } }
-  @media (max-width: 560px) { .dock { width: calc(100% - 16px); bottom: 8px; flex-wrap: wrap; justify-content: center; } .tabs { flex: 1 1 100%; } .tabs button { flex: 1; } }
-  @media (max-width: 700px) { .chart-wrap { overflow-x: auto; } svg.chart { min-width: 680px; } #alternatives { display: block; overflow-x: auto; } }
+  /* one grid, one card style: every block in a row has the same width and height */
+  .grid { display: grid; gap: var(--gap); margin-bottom: var(--gap); }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .g3 > .card, .g4 > .card { min-height: var(--tile); }
+  .card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: var(--pad); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .tag { font-size: 11px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+  .foot { margin-top: auto; }
+  @media (max-width: 900px) {
+    .g2, .g3 { grid-template-columns: 1fr; } .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wrap { padding: 0 16px; } .top .wrap { flex-wrap: wrap; height: auto; padding-block: 10px; gap: 10px 16px; } .meta .asset { display: none; }
+  }
+  @media (max-width: 700px) { .chart-wrap { overflow-x: auto; } svg.chart { min-width: 680px; } .table-wrap { overflow-x: auto; } }
 
   /* plan */
-  .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .plan-head h1 { font-size: clamp(56px, 8vw, 104px); margin-top: 6px; }
-  .plan-head h1::after { content: ""; display: block; width: 44px; height: 6px; margin-top: 14px; background: var(--accent); }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 18px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 550; }
-  .chip::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+  .plan-name { font-size: 28px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: currentColor; }
   .chip.charge { color: var(--ink); background: var(--soft); }
   .chip.sell { color: var(--accent-text); background: var(--flag-bg); }
-  .chip.hold { color: var(--muted); background: var(--soft); }
-
-  .cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .case .label { font-size: 12px; color: var(--muted); }
-  .case .value { font-size: 30px; font-weight: 700; font-stretch: 75%; letter-spacing: -.01em; }
-  .case.mid .value { font-size: 44px; }
+  .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .case .label { display: block; margin-bottom: 4px; }
+  .case .value { font-size: 24px; font-weight: 650; letter-spacing: -.015em; }
   .neg { color: var(--sell); }
-  .range { position: relative; height: 8px; margin: 14px 0 6px; border-radius: 4px; background: var(--soft); }
-  .range .span { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, var(--accent) 0 var(--zero), var(--ink) var(--zero) 100%); opacity: .8; }
-  .range .zero { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--ink); }
-  .range .mid { position: absolute; top: -3px; width: 3px; height: 14px; border-radius: 2px; background: var(--ink); transform: translateX(-1px); }
-  .defs { font-size: 12px; color: var(--muted); }
-
-  .flag { display: flex; gap: 10px; margin-top: 18px; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .flag { display: flex; gap: 8px; align-items: flex-start; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
   .flag svg { flex: none; margin-top: 2px; }
   .flag b { color: var(--flag); }
 
   /* decision */
-  .decide { display: flex; flex-direction: column; gap: 14px; }
-  .decide h2 { font-size: 17px; }
-  .ack { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid rgba(255,255,255,.22); border-radius: 8px; font-size: 14px; cursor: pointer; }
-  .ack input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; }
-  .buttons { display: flex; gap: 8px; }
-  .btn { flex: 1; height: 44px; border-radius: 8px; border: 1px solid rgba(255,255,255,.28); background: transparent; color: #fff; font-weight: 600; cursor: pointer;
-         transition: transform 160ms var(--ease-out), background-color 150ms ease, opacity 150ms ease; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #111; }
+  .q { font-size: 16px; font-weight: 600; }
+  .ack { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .ack input { margin-top: 2px; accent-color: var(--accent); width: 15px; height: 15px; }
+  .buttons { display: flex; gap: 8px; margin-top: auto; }
+  .btn { flex: 1; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 150ms ease, opacity 150ms ease; }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--surface); }
   .btn:active:not(:disabled) { transform: scale(.97); }
-  .btn:disabled { opacity: .4; cursor: not-allowed; }
-  @media (hover: hover) and (pointer: fine) {
-    .btn:hover:not(:disabled) { background: rgba(255,255,255,.08); }
-    .btn.primary:hover:not(:disabled) { background: #ff7438; }
-  }
-  .fine { margin: 0; font-size: 12px; color: var(--muted); }
-  .decide .fine, .decide .eyebrow { color: rgba(255,255,255,.6); }
-  .status { padding: 12px 14px; border-radius: 8px; background: rgba(255,255,255,.08); font-size: 14px;
-            transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
-  @starting-style { .status { opacity: 0; transform: translateY(4px); } }
-  .status b { display: block; font-size: 15px; }
-  .status.approved b { color: var(--accent); }
-  .status.rejected b { color: rgba(255,255,255,.7); }
-
-  /* outcome (after reveal) */
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  @media (hover: hover) and (pointer: fine) { .btn:hover:not(:disabled) { background: var(--soft); } .btn.primary:hover:not(:disabled) { background: var(--ink); opacity: .88; } }
+  .fine { font-size: 12px; color: var(--muted); }
   .outcome { display: flex; flex-direction: column; gap: 10px; transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out); }
   .outcome.enter { opacity: 0; transform: translateY(6px); }
-  .outcome .big { font-size: 64px; font-weight: 800; font-stretch: 68%; line-height: .95; }
-  .cmp { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
+  .outcome .big { font-size: 28px; font-weight: 650; letter-spacing: -.02em; }
+  .cmp { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 13px; }
   .cmp span:nth-child(even) { text-align: right; font-weight: 600; }
-  .miss { font-size: 13px; border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; color: rgba(255,255,255,.85); }
+  .miss { font-size: 12px; border-left: 2px solid var(--accent); padding-left: 10px; }
 
-  /* chart */
-  .chart-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  /* charts */
   .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
   .legend i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
   .chart-wrap { position: relative; }
@@ -146,56 +119,40 @@
   .tip b { display: block; font-size: 13px; }
 
   /* agents */
-  .agent .who { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-  .agent .who h3 { font-size: 15px; font-weight: 620; }
-  .tag { font-size: 11px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
-  .agent p { margin: 0; font-size: 14px; }
-  .agent.risk h3 { color: var(--accent-text); }
-  .trace { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent-text); text-decoration: none; font-weight: 550; }
+  .agent p { font-size: 14px; }
+  .agent.risk .label { color: var(--accent-text); }
+  .trace { color: var(--accent-text); text-decoration: none; font-weight: 500; }
 
-  /* alternatives */
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
   td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr:last-child td { border-bottom: 0; }
   td.r, th.r { text-align: right; }
   tr.chosen td { background: var(--chosen); }
-  tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  tr.chosen td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   tr.other { color: var(--muted); }
-  .mini { position: relative; width: 160px; height: 6px; border-radius: 3px; background: var(--soft); }
-  .mini .span { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--accent) 0 var(--zero), var(--ink) var(--zero) 100%); opacity: .75; }
-  .mini .zero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--ink); }
-  .pill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-  .pill.flag { background: var(--flag-bg); color: var(--flag); margin: 0; display: inline; border: 0; }
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+  .pill.flag { background: var(--flag-bg); color: var(--flag); margin: 0; padding: 2px 8px; display: inline; border: 0; }
   .pill.ok { background: var(--soft); color: var(--ink); }
   .pill.neutral { background: var(--soft); color: var(--muted); }
-
-  details.more { border-top: 1px solid var(--line); }
-  details.more > summary { display: flex; justify-content: space-between; align-items: baseline; padding: 20px 0; cursor: pointer; list-style: none; font-size: 21px; font-weight: 750; font-stretch: 72%; text-transform: uppercase; }
-  details.more > summary::-webkit-details-marker { display: none; }
-  details.more > summary::after { content: "+"; color: var(--accent-text); font-size: 24px; }
-  details.more[open] > summary::after { content: "−"; }
-  details.more .card { border-top: 0; padding-top: 0; }
-  .footnote { margin: 24px 0 0; font-size: 12px; color: var(--muted); }
+  .footnote { margin-top: 8px; font-size: 12px; color: var(--muted); }
 
   /* placeholders: visibly not real numbers */
-  .ph .value { color: var(--ph); }
   .ph-tag { font-size: 12px; color: var(--muted); }
   .ph-value { color: var(--ph); }
 
   /* track record */
-  .lead { font-size: clamp(48px, 7vw, 96px); margin: 8px 0 10px; }
-  .sub { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
-  .tile .value { font-size: 40px; color: var(--ink); font-weight: 800; font-stretch: 70%; margin: 2px 0; }
+  .tile .value { font-size: 28px; font-weight: 650; letter-spacing: -.02em; }
   .tile .note { font-size: 13px; color: var(--muted); }
-  .share { height: 6px; border-radius: 3px; background: var(--soft); margin-top: 10px; overflow: hidden; }
-  .share i { display: block; height: 100%; background: var(--ink); border-radius: 3px; }
-  .row.four .tile:last-child .share i { background: var(--accent); }
+  .share { height: 4px; border-radius: 2px; background: var(--soft); overflow: hidden; }
+  .share i { display: block; height: 100%; background: var(--ink); }
+  .g4 .tile:last-child .share i { background: var(--accent); }
   ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
   ul.plain li { margin: 4px 0; }
 
   @media (prefers-reduced-motion: reduce) {
-    .btn, .status, .outcome { transition: opacity 150ms ease; }
+    .btn, .outcome { transition: opacity 150ms ease; }
     .btn:active:not(:disabled) { transform: none; }
     .outcome.enter { transform: none; }
   }
@@ -203,13 +160,22 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand">
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="5" width="17" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="19" y="9" width="2" height="4" rx="1" fill="currentColor"/><path d="M10.5 7.5 7.5 11.5h3l-1 3.5 3.5-4.5h-3z" fill="var(--accent)"/></svg>
-    Charge Ahead
+  <div class="wrap">
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="5" width="17" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="19" y="9" width="2" height="4" rx="1" fill="currentColor"/><path d="M10.5 7.5 7.5 11.5h3l-1 3.5 3.5-4.5h-3z" fill="var(--accent)"/></svg>
+      Charge Ahead
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-plan" aria-controls="plan" aria-selected="true">Plan</button>
+      <button role="tab" id="tab-record" aria-controls="record" aria-selected="false" tabindex="-1">Track record</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="meta num">
+      <span class="asset">DE-LU · 10 MWh · 5 MW</span>
+      <span class="deadline"><i aria-hidden="true"></i>Auction 12:00 · 60 min</span>
+      <button class="theme" id="theme" type="button" aria-label="Switch colour theme"></button>
+    </div>
   </div>
-  <div class="spacer"></div>
-  <div class="asset num">DE-LU · 10 MWh · 5 MW</div>
-  <button class="theme" id="theme" type="button" aria-label="Switch colour theme"></button>
 </header>
 <script>
   (() => {
@@ -219,94 +185,95 @@
     label();
   })();
 </script>
-<nav class="dock" aria-label="Views and deadline">
-  <div class="tabs" role="tablist">
-    <button role="tab" id="tab-plan" aria-controls="plan" aria-selected="true">Plan</button>
-    <button role="tab" id="tab-record" aria-controls="record" aria-selected="false" tabindex="-1">Track record</button>
-  </div>
-  <div class="deadline num"><i aria-hidden="true"></i>Auction 12:00 · 60 min</div>
-</nav>
 
-<main>
+<main class="wrap">
 
   <!-- ================= TOMORROW'S PLAN ================= -->
   <section id="plan" role="tabpanel" aria-labelledby="tab-plan">
-    <p class="context num" id="context"></p>
+    <div class="page-head">
+      <h1>Tomorrow's plan</h1>
+      <p class="context num" id="context"></p>
+    </div>
 
-    <div class="row top-grid">
+    <div class="grid g3">
       <article class="card" aria-labelledby="plan-name">
-        <div class="plan-head">
-          <div>
-            <h1 id="plan-name" class="display"></h1>
-          </div>
-        </div>
+        <div class="card-head"><span class="label">Recommended</span></div>
+        <h2 id="plan-name" class="plan-name"></h2>
         <div class="chips" id="plan-windows"></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><span class="label">Expected result</span></div>
         <div class="cases num" id="plan-cases"></div>
         <div class="flag" id="flag" role="note"></div>
       </article>
-
       <aside class="card decide" id="decide" aria-live="polite"></aside>
     </div>
 
-    <article class="card" style="margin-bottom:16px">
-      <div class="chart-head">
-        <h2>Tomorrow's prices</h2>
-        <div class="legend">
-          <span><i style="background:var(--band)"></i>p10–p90</span>
-          <span><i style="background:var(--ink);height:2px"></i>p50</span>
-          <span id="legend-real" hidden><i style="background:var(--accent);height:2px"></i>actual</span>
+    <div class="grid">
+      <article class="card">
+        <div class="card-head">
+          <span class="label">Tomorrow's prices · €/MWh</span>
+          <div class="legend">
+            <span><i style="background:var(--band)"></i>p10–p90</span>
+            <span><i style="background:var(--ink);height:2px"></i>p50</span>
+            <span id="legend-real" hidden><i style="background:var(--accent);height:2px"></i>actual</span>
+          </div>
         </div>
-      </div>
-      <div class="chart-wrap" id="price-wrap">
-        <svg class="chart" id="price-chart" viewBox="0 0 960 300" role="img" aria-label="Price forecast for tomorrow with uncertainty band and the plan's charge and sell windows"></svg>
-        <div class="tip num" id="price-tip"></div>
-      </div>
-    </article>
+        <div class="chart-wrap" id="price-wrap">
+          <svg class="chart" id="price-chart" viewBox="0 0 960 300" role="img" aria-label="Price forecast for tomorrow with uncertainty band and the plan's charge and sell windows"></svg>
+          <div class="tip num" id="price-tip"></div>
+        </div>
+      </article>
+    </div>
 
-    <details class="more">
-      <summary>Agents</summary>
-      <div class="row three" id="agents"></div>
-      <p style="margin:0 0 20px"><a class="trace" href="#" title="Placeholder: the backend fills the Langfuse URL of this run">Langfuse trace →</a></p>
-    </details>
+    <div class="grid g3" id="agents"></div>
 
-    <details class="more">
-      <summary>Alternatives</summary>
-      <table class="num" id="alternatives">
-        <thead><tr><th>Action</th><th>Windows</th><th class="r">Low</th><th class="r">Middle</th><th class="r">High</th><th>Check</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </details>
-    <p class="footnote">€ = placeholder until 15:00</p>
+    <div class="grid">
+      <article class="card">
+        <div class="card-head"><span class="label">Alternatives</span></div>
+        <div class="table-wrap">
+          <table class="num" id="alternatives">
+            <thead><tr><th>Action</th><th>Windows</th><th class="r">Low</th><th class="r">Middle</th><th class="r">High</th><th>Check</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+    <p class="footnote">€ = placeholder until 15:00 · <a class="trace" href="#" title="Placeholder: the backend fills the Langfuse URL of this run">Langfuse trace →</a></p>
   </section>
 
   <!-- ================= TRACK RECORD ================= -->
   <section id="record" role="tabpanel" aria-labelledby="tab-record" hidden>
-    <h1 class="lead display">Can you trust this agent?</h1>
-    <p class="sub num" id="record-sub"></p>
+    <div class="page-head">
+      <h1>Can you trust this agent?</h1>
+      <p class="sub num" id="record-sub"></p>
+    </div>
 
-    <div class="row four" id="policies"></div>
+    <div class="grid g4" id="policies"></div>
 
-    <article class="card" style="margin-bottom:16px">
-      <div class="chart-head">
-        <h2>€ per day</h2>
-        <div class="legend">
-          <span><i style="background:var(--perfect)"></i>perfect</span>
-          <span><i style="background:var(--ink)"></i>naive</span>
-        </div>
-      </div>
-      <div class="chart-wrap" id="daily-wrap">
-        <svg class="chart" id="daily-chart" viewBox="0 0 960 240" role="img" aria-label="Euros earned per day by the naive routine and by perfect hindsight"></svg>
-        <div class="tip num" id="daily-tip"></div>
-      </div>
-    </article>
-
-    <div class="row two">
+    <div class="grid">
       <article class="card">
-        <h2 style="margin-bottom:10px">Forecast error · €/MWh</h2>
+        <div class="card-head">
+          <span class="label">€ per day</span>
+          <div class="legend">
+            <span><i style="background:var(--perfect)"></i>perfect</span>
+            <span><i style="background:var(--ink)"></i>naive</span>
+          </div>
+        </div>
+        <div class="chart-wrap" id="daily-wrap">
+          <svg class="chart" id="daily-chart" viewBox="0 0 960 240" role="img" aria-label="Euros earned per day by the naive routine and by perfect hindsight"></svg>
+          <div class="tip num" id="daily-tip"></div>
+        </div>
+      </article>
+    </div>
+
+    <div class="grid g2">
+      <article class="card">
+        <div class="card-head"><span class="label">Forecast error · €/MWh</span></div>
         <table class="num" id="errors"><thead><tr><th>Forecast</th><th class="r">50 days</th><th class="r">3 Dec</th></tr></thead><tbody></tbody></table>
       </article>
       <article class="card">
-        <h2 style="margin-bottom:10px">Misses</h2>
+        <div class="card-head"><span class="label">Misses</span></div>
         <ul class="plain num" id="misses"></ul>
       </article>
     </div>
@@ -373,17 +340,18 @@ let decision = null, revealed = false;
 function renderDecide() {
   const box = $("#decide");
   if (!decision) {
-    box.innerHTML = `<h2>Commit ${NAMES[CHOSEN].toLowerCase()}?</h2>
+    box.innerHTML = `<div class="card-head"><span class="label">Decision</span><span class="tag">Dry run</span></div>
+      <p class="q">Commit ${NAMES[CHOSEN].toLowerCase()}?</p>
       ${flagged ? `<label class="ack"><input type="checkbox" id="ack"><span>I accept the <b class="num">${eur(-plan.low)}</b> risk</span></label>` : ""}
-      <div class="buttons"><button class="btn primary" id="approve" ${flagged ? "disabled" : ""}>Approve</button><button class="btn" id="reject">Reject</button></div>
-      <p class="fine">Dry run</p>`;
+      <div class="buttons"><button class="btn primary" id="approve" ${flagged ? "disabled" : ""}>Approve</button><button class="btn" id="reject">Reject</button></div>`;
     if (flagged) $("#ack").addEventListener("change", (e) => ($("#approve").disabled = !e.target.checked));
     $("#approve").addEventListener("click", () => decide("approved"));
     $("#reject").addEventListener("click", () => decide("rejected"));
     return;
   }
   if (!revealed) {
-    box.innerHTML = `<h2>${decision === "approved" ? "Approved" : "Rejected"} · 11:04</h2>
+    box.innerHTML = `<div class="card-head"><span class="label">Decision</span><span class="tag">Dry run</span></div>
+      <p class="q">${decision === "approved" ? "Approved" : "Rejected"} · 11:04</p>
       <div class="buttons"><button class="btn" id="undo">Undo</button><button class="btn primary" id="reveal">Reveal 3 Dec</button></div>`;
     $("#undo").addEventListener("click", () => { decision = null; renderDecide(); });
     $("#reveal").addEventListener("click", reveal);
@@ -393,8 +361,9 @@ function renderDecide() {
   const peakQ = argmax(REAL);
   const perfect = D.backtest.find((r) => r.day === D.deliveryDay).perfect;
   const better = Object.entries(A).filter(([k, v]) => k !== CHOSEN && v.real > plan.real).sort((a, b) => b[1].real - a[1].real)[0];
-  box.innerHTML = `<div class="outcome enter" id="outcome">
-      <div><p class="eyebrow">${day(D.deliveryDay, { day: "numeric", month: "short" })}, actual</p>
+  box.innerHTML = `<div class="card-head"><span class="label">${day(D.deliveryDay, { day: "numeric", month: "short" })}, actual</span><span class="tag">Dry run</span></div>
+    <div class="outcome enter" id="outcome">
+      <div>
       <div class="big num">${decision === "approved" ? eur(got) : "€0"}</div>
       <div class="fine">${decision === "approved" ? "earned" : `held · plan would have made ${eur(plan.real)}`}</div></div>
       <div class="cmp num">
@@ -496,7 +465,7 @@ function reveal() {
     ["Risk checker", "Mistral Large 4", "risk",
       flagged ? `<b>Flag</b> · −${eur(-plan.low).replace("−", "")} in the low case` : "No flag"],
   ];
-  $("#agents").innerHTML = notes.map(([n, t, c, p]) => `<article class="card agent ${c}"><div class="who"><h3>${n}</h3><span class="tag">${t}</span></div><p class="num">${p}</p></article>`).join("");
+  $("#agents").innerHTML = notes.map(([n, t, c, p]) => `<article class="card agent ${c}"><div class="card-head"><span class="label">${n}</span><span class="tag">${t}</span></div><p class="num">${p}</p></article>`).join("");
 })();
 
 // ---------- alternatives ----------
@@ -524,8 +493,10 @@ function reveal() {
     ["Perfect", eur(perfect), "The ceiling", 1],
   ];
   $("#policies").innerHTML = tiles.map(([n, v, note, share]) => `<article class="card tile ${v ? "" : "ph"}">
-      <p class="eyebrow">${n}</p><div class="value num ${v ? "" : "ph-value"}">${v ?? "€ —"}</div>
-      <div class="note">${note}</div>${v ? `<div class="share" title="${Math.round(share * 100)} % of perfect hindsight"><i style="width:${share * 100}%"></i></div><div class="note num">${Math.round(share * 100)} %</div>` : ""}</article>`).join("");
+      <div class="card-head"><span class="label">${n}</span>${v ? `<span class="tag num">${Math.round(share * 100)} %</span>` : ""}</div>
+      <div class="value num ${v ? "" : "ph-value"}">${v ?? "€ —"}</div>
+      <div class="note">${note}</div>
+      <div class="share foot" ${v ? `title="${Math.round(share * 100)} % of perfect hindsight"` : ""}><i style="width:${v ? share * 100 : 0}%"></i></div></article>`).join("");
 
   // daily bars
   const s = $("#daily-chart"), w = 960, h = 240, m = { l: 48, r: 8, t: 12, b: 26 };

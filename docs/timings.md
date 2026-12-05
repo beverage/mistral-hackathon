@@ -942,3 +942,23 @@ same quarter-hour yesterday and 53.6 for a week before). Its q10-q90 band holds 
   `hack/clickhouse.py`.
 - The full development year, run at 13:45 (`--days 337`, 3 min 26 s, every forecast stored): MAE 21.2 against
   31.1 and 38.2, both "beats"; q10-q90 holds 77.2%. The last 60 days are the hardest of the year. France is cut.
+
+## The weather arm (Saturday 5 December 2026, 13:30 to 14:20)
+
+Vertical 1, step 6. Temperature, wind at 100 m and solar radiation for Hamburg, Berlin and Munich, from
+Open-Meteo's Previous Runs API (`_previous_day1`: the value as forecast the day before, never as measured; CC BY
+4.0). Shown to Timestral as nine known covariates over the context and the delivery day. The weather helps:
+MAE 19.9 against 21.2 without it over the year (-1.29, 90% interval [-1.96, -0.63], beats), and 26.7 against
+29.4 on the last 60 days (-2.74, [-4.21, -1.25], beats). The q10-q90 band holds 78.4% of the year's prices.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| `scripts/pull_weather.py`, three cities | a few seconds | 2025-09-25 to today, every 15 minutes, no gap from 25 September |
+| `scripts/load_weather.py` to Cloud | a few seconds | nine `WX_` series, 37,048 rows each, up to 15 October 21:45 UTC |
+| `scripts/local_timestral_weather.py --days 337`, on the laptop's GPU | 8 min 39 s | batches of 16 days of the same length, so no day sees the weather of D+1 |
+| `price_forecast --load-local ... --arm with_weather` | 2 min 24 s | stored as `model = 'timestral-209m-local-weather'` |
+| `price_forecast --days 337 --arm with_weather` | 5 min 3 s | scores both arms; no model call |
+
+- **Made on a laptop, not in SQL.** Cloud has no `aiForecastMultivariate`, and `sql/forecast_weather.sql` takes one
+  weather series. The arm is the same weights through the `timestral` package's `known_covariates`.
+- **Not tuned.** Three cities and three variables, chosen before the first run and run once.

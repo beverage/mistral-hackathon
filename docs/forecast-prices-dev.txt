@@ -17,3 +17,25 @@ PRICE_DE_LU, delivery days 2025-11-13 to 2026-10-15: 337 days, 32340 quarter-hou
   inside q10-q90 77.2% (80% expected), inside q01-q99 97.1% (98% expected)
   Timestral minus same quarter-hour yesterday: -9.92, 90% interval [-11.44, -8.38]: beats
   Timestral minus a week before: -17.04, 90% interval [-19.55, -14.68]: beats
+
+--- Arm with_weather: the weather of Hamburg, Berlin and Munich as forecast the day before (Open-Meteo), 14:15 ---
+
+0 forecasts made in 303 s, 337 were already stored. Each: 4096 quarter-hours of history, one delivery day ahead. Arm: with_weather. Model: timestral-209m-local-weather.
+
+PRICE_DE_LU, delivery days 2025-11-13 to 2026-10-15: 337 days, 32340 quarter-hours. EUR/MWh.
+  mean absolute error   Timestral median    19.90   same quarter-hour yesterday    31.11   a week before    38.24
+  pinball (0.1/0.5/0.9) Timestral            6.60   same quarter-hour yesterday    15.55   a week before    19.12
+  inside q10-q90 78.4% (80% expected), inside q01-q99 97.2% (98% expected)
+  Timestral minus same quarter-hour yesterday: -11.21, 90% interval [-12.90, -9.51]: beats
+  Timestral minus a week before: -18.33, 90% interval [-21.02, -15.65]: beats
+  with_weather minus prices_only, mean absolute error on the same 32340 quarter-hours: 19.90 - 21.19 = -1.29, 90% interval [-1.96, -0.63]: beats
+
+0 forecasts made in 61 s, 60 were already stored. Each: 4096 quarter-hours of history, one delivery day ahead. Arm: with_weather. Model: timestral-209m-local-weather.
+
+PRICE_DE_LU, delivery days 2026-08-17 to 2026-10-15: 60 days, 5760 quarter-hours. EUR/MWh.
+  mean absolute error   Timestral median    26.66   same quarter-hour yesterday    43.09   a week before    53.56
+  pinball (0.1/0.5/0.9) Timestral            8.34   same quarter-hour yesterday    21.54   a week before    26.78
+  inside q10-q90 75.1% (80% expected), inside q01-q99 97.8% (98% expected)
+  Timestral minus same quarter-hour yesterday: -16.43, 90% interval [-20.78, -12.24]: beats
+  Timestral minus a week before: -26.90, 90% interval [-35.40, -18.26]: beats
+  with_weather minus prices_only, mean absolute error on the same 5760 quarter-hours: 26.66 - 29.40 = -2.74, 90% interval [-4.21, -1.25]: beats

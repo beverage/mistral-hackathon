@@ -80,8 +80,13 @@ chat's. No agent calls another, and none can approve, reject or execute.
 
 - **A run of `hack.agent` is agents 1 and 2**: three model calls when the first proposal is valid, in one trace
   that carries the cost of the run.
-- **No critic reads what the chat agent proposes.** Its proposal reaches the person with no review beside it,
-  and each of its tool calls is a trace of its own. The table further down has the other differences.
+- **The chat agent's proposal gets the rule's flag and no model's note.** `hack.server` stores the risk
+  checker's verdict with the rule's own sentences when the proposal is made, hands it back to the chat as
+  `risk_check`, and calls no model: it holds no Mistral key. Each of the chat's tool calls is a trace of its
+  own. The table further down has the other differences.
+- **Where tomorrow cannot be forecast, the chat is shown the newest stored day.** A ClickHouse without
+  `aiForecast`, as the remote one, only reads forecasts made elsewhere. With no day asked for, `hack.server`
+  answers for the newest delivery day that has one and says so in a note.
 - **`config/librechat.yaml` also lists the stack's two ClickHouse MCP servers.** They are the stack's, not ours:
   the local one reaches the stack's own ClickHouse, which holds Langfuse's data and none of our tables.
 

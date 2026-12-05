@@ -300,6 +300,58 @@ def test_the_servers_tomorrow_follows_the_newest_price_and_no_later_day_is_forec
     assert server.next_delivery_day("TEST_PRICE") == date(2026, 12, 3)
 
 
+def call(tool: str, **arguments) -> dict:
+    return json.loads(asyncio.run(server.mcp.call_tool(tool, arguments)).content[0].text)
+
+
+def test_where_tomorrow_cannot_be_forecast_the_server_shows_the_newest_stored_day_and_says_so(prices, monkeypatch):
+    # A ClickHouse without aiForecast holds forecasts made elsewhere, and none for the day after its newest price.
+    monkeypatch.delenv("HACK_ASOF", raising=False)
+    monkeypatch.setattr(server, "last_reading", lambda series, asof=None: {"ts": "2026-10-14 21:45:00", "value": 80.0})
+    monkeypatch.setattr(tools, "can_forecast", lambda: False)
+    monkeypatch.setattr(tools, "newest_stored_day", lambda series, latest: date(2026, 10, 14))
+    answer = call("get_forecast", series="TEST_PRICE")
+    assert answer["day"] == "2026-10-14" and "2026-10-15" in answer["note"] and "2026-10-14" in answer["note"]
+    assert "note" not in call("get_forecast", series="TEST_PRICE", day="2026-10-14")  # a day asked for is that day
+
+    monkeypatch.setattr(tools, "newest_stored_day", lambda series, latest: latest)  # tomorrow's is stored
+    assert call("get_forecast", series="TEST_PRICE")["day"] == "2026-10-15"
+    monkeypatch.setattr(tools, "newest_stored_day", lambda series, latest: None)  # nothing stored: the plain error
+    monkeypatch.setattr(price_forecast, "steps_for", lambda day, series: (_ for _ in ()).throw(
+        RuntimeError("ClickHouse refused: Function with name `aiForecastMultivariate` does not exist")))
+    assert call("get_forecast", series="TEST_PRICE") == {
+        "error": "no forecast for 2026-10-15 is stored here, and this database cannot make one"}
+
+    monkeypatch.setattr(tools, "can_forecast", lambda: True)  # a ClickHouse that forecasts never looks back
+    monkeypatch.setattr(tools, "newest_stored_day", lambda series, latest: date(2026, 10, 1))
+    monkeypatch.setattr(price_forecast, "steps_for", made_up_steps)
+    assert call("get_forecast", series="TEST_PRICE")["day"] == "2026-10-15"
+
+
+def test_a_proposal_made_through_the_server_carries_the_rules_flag_with_no_model_call(prices, monkeypatch):
+    monkeypatch.delenv("HACK_ASOF", raising=False)
+    monkeypatch.setattr(server, "last_reading", lambda series, asof=None: {"ts": "2026-10-14 21:45:00", "value": 80.0})
+    shown = call("get_forecast", series="TEST_PRICE")
+    best = next(action for action in shown["actions"] if action["id"] == ACTION)
+    stored = call("propose_action", forecast_id=shown["forecast_id"], action_id=ACTION, reason="a test",
+                  forecast_figures=[{"action_id": ACTION, "case": "median", "value": best["median"]}])
+    review = store.get_proposal(stored["proposal_id"])["review"]
+    assert (review["reviewer"], review["verdict"]) == ("risk_checker", "agree")
+    assert stored["risk_check"] == {"verdict": "agree", "note": review["note"]} and "EUR" in review["note"]
+    assert store.get_proposal(stored["proposal_id"])["status"] == "pending"
+
+    refused = call("propose_action", forecast_id=shown["forecast_id"], action_id="load_today", reason="a test",
+                   forecast_figures=[{"action_id": ACTION, "case": "median", "value": best["median"]}])
+    assert refused["error"] == "invalid proposal" and "risk_check" not in refused  # nothing stored, nothing flagged
+
+
+def test_the_rule_alone_reviews_when_no_model_is_given():
+    flagged = proposal_with_low_case(-29.62, others=(-0.83, -1.89))
+    review = agent.review(None, flagged)
+    assert review["verdict"] == "concern" and "about the day" in review["note"]
+    assert review["call"]["prompt_tokens"] == 0 and store.get_proposal(flagged)["review"]["verdict"] == "concern"
+
+
 # --- which model made the rows ---------------------------------------------------
 
 def test_the_stored_forecast_names_the_model_its_rows_came_from(monkeypatch):
@@ -316,6 +368,10 @@ def test_the_stored_forecast_names_the_model_its_rows_came_from(monkeypatch):
                    "{asof:DateTime('UTC')} + (number + 1) * 900, 80, 65, 95, 50, 110, 'timestral-209m-local' "
                    "FROM numbers(96)", {"asof": f"{asof:%Y-%m-%d %H:%M:%S}"})
     assert tools.steps_model("PRICE_TEST_MODEL", DAY) == "timestral-209m-local"
+    # The newest delivery day with a stored forecast, looking no later than the day given.
+    assert tools.newest_stored_day("PRICE_TEST_MODEL", date(2026, 10, 20)) == DAY
+    assert tools.newest_stored_day("PRICE_TEST_MODEL", DAY) == DAY
+    assert tools.newest_stored_day("PRICE_TEST_MODEL", date(2026, 10, 14)) is None
     monkeypatch.setattr(tools, "last_reading",
                         lambda series, asof=None: {"ts": f"{asof:%Y-%m-%d %H:%M:%S}", "value": 80.0})
     answer = tools.get_forecast("PRICE_TEST_MODEL", DAY)

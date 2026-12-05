@@ -1,20 +1,32 @@
 PYTHONPATH=. uv run python scripts/free_hours.py   (exploratory, not in PREREG-PRICES.md; no Mistral call)
-Prices of 2025-11-13 to 2026-10-15: read from ClickHouse, hack.points.
+
+year 2025, hourly: 365 days, 2025-01-01 to 2025-12-31. Euros.
+| Policy | Euros | Captured of hindsight's gain over naive |
+| --- | ---: | ---: |
+| Naive: midday_to_evening every day | 263,296.25 | 0.0% |
+| Yesterday's plan: yesterday's best free hours, no forecast | 314,931.22 | 76.9% |
+| Forecast only: the fixed list, best median | 315,975.02 | 78.4% |
+| **Free hours on the forecast median** | 336,934.18 | 109.6% |
+| Hindsight over the fixed list | 330,479.36 | 100.0% |
+| Ceiling: free hours on the real prices | 359,442.13 | 143.1% |
+Prices of 2025-11-12 to 2026-10-15: read from ClickHouse, hack.points.
 
 development: 337 days, 2025-11-13 to 2026-10-15. Euros.
 | Policy | Euros | Captured of hindsight's gain over naive |
 | --- | ---: | ---: |
 | Naive: midday_to_evening every day | 325,508.49 | 0.0% |
+| Yesterday's plan: yesterday's best free hours, no forecast | 382,993.76 | 111.7% |
 | Forecast only: the fixed list, best median | 365,541.99 | 77.8% |
 | **Free hours on the forecast median** | 400,470.79 | 145.7% |
 | Hindsight over the fixed list | 376,972.73 | 100.0% |
 | Ceiling: free hours on the real prices | 419,838.79 | 183.3% |
-Prices of 2026-10-16 to 2026-12-05: read from ClickHouse, hack.points.
+Prices of 2026-10-15 to 2026-12-05: read from ClickHouse, hack.points.
 
 held back: 51 days, 2026-10-16 to 2026-12-05. Euros.
 | Policy | Euros | Captured of hindsight's gain over naive |
 | --- | ---: | ---: |
 | Naive: midday_to_evening every day | 12,136.17 | 0.0% |
+| Yesterday's plan: yesterday's best free hours, no forecast | 40,217.05 | 77.8% |
 | Forecast only: the fixed list, best median | 43,989.36 | 88.2% |
 | **Free hours on the forecast median** | 49,279.78 | 102.9% |
 | Hindsight over the fixed list | 48,233.25 | 100.0% |

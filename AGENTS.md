@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Read this page at the start of every session, then the code you touch. Claude Code and Codex both read this file.
-`README.md` says how to start everything. `docs/handback.md` says where the work stands and what is left.
+`README.md` says how to start everything. `docs/architecture.md` says how the parts fit, on one page.
+`docs/handback.md` says where the work stands and what is left.
 
 ## What this repo is
 
@@ -92,6 +93,6 @@ series, no Mistral, no Langfuse. A test that needs the loaded series skips there
 | `scripts/` | `up.sh`, `down.sh`, `check.sh`, the gauge downloads and loader, and `guard.py` |
 | `tests/` | Run against the real ClickHouse, in a scratch database |
 | `data/` | Gauge readings and the agent's kept answers. `data/history/` and `data/cache/forecast/` are not in git |
-| `docs/` | `handback.md`, `timings.md`, `prep-log.md`, `decisions/` |
+| `docs/` | `architecture.md`, `handback.md`, `timings.md`, `prep-log.md`, `decisions/` |
 | `vendor/` | The two upstream repos, cloned by `scripts/bootstrap.sh`. Not in git, never edited |
 | `PREREG.md` | The backtest's pre-registration. In force |

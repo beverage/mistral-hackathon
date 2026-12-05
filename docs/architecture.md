@@ -1,0 +1,108 @@
+# Architecture
+
+One page on how the parts fit. The README says how to start and use each of them.
+
+The repo is a loop: a forecast is made from a series, a model proposes one action from a fixed list, a person
+approves or rejects it, and an approved action is recorded as a dry run. Nothing else happens to the world.
+
+```mermaid
+flowchart TB
+    chatter(["A person in the chat"])
+    decider(["A person in a terminal"])
+
+    subgraph ours["Our code, hack/, runs on the laptop"]
+        agent["hack.agent<br>one agent run"]
+        server["hack.server<br>MCP server, port 8765"]
+        tools["hack.tools<br>get_forecast, propose_action, get_proposal"]
+        store["hack.store<br>proposals and the gate"]
+        decide["hack.decide<br>approve or reject"]
+    end
+
+    subgraph forecast["Forecast stack, in Docker"]
+        clickhouse[("ClickHouse, port 8125<br>readings and the four tables")]
+        timestral["Timestral model service, port 8091"]
+    end
+
+    subgraph stack["Agentic Data Stack, in Docker"]
+        librechat["LibreChat, port 3080"]
+        langfuse["Langfuse, port 3000"]
+    end
+
+    mistral{{"Mistral Large 4<br>the one outside service"}}
+
+    chatter --> librechat
+    librechat -->|"asks"| mistral
+    librechat -->|"MCP"| server
+    agent -->|"asks"| mistral
+    agent --> tools
+    server --> tools
+    tools -->|"sql/forecast.sql"| clickhouse
+    clickhouse -->|"aiForecast"| timestral
+    tools --> store
+    decider --> decide
+    decide --> store
+    store --> clickhouse
+    agent -.->|"trace"| langfuse
+    server -.->|"trace"| langfuse
+    librechat -.->|"trace"| langfuse
+    decide -.->|"score"| langfuse
+```
+
+## One pass through the loop
+
+1. **The series** is in `hack.points`, in the forecast stack's ClickHouse: one row per reading. Eight series
+   are loaded, level and discharge at four Rhine gauges. The example is the level at Kaub, `KAUB_W`, one
+   reading every 15 minutes.
+2. **A model calls `get_forecast`.** One query, `sql/forecast.sql`, hands the last 4,096 readings to Timestral
+   through the SQL function `aiForecast` and returns, for each step ahead, the median, the 10% and 90% quantiles
+   and the 1% and 99% tails. What the model was shown is kept in the table `forecasts`.
+3. **The model calls `propose_action`** with an action id, a reason and the figures it relied on. The proposal is
+   stored, as pending, only if the action is in `config/actions.toml` and every figure is one it was shown.
+   Otherwise it is told why and may try again.
+4. **A person decides** with `uv run python -m hack.decide`: list, show, then approve or reject. The decision is
+   a row in `decisions`.
+5. **An approved proposal runs as a dry run**: one row in `action_log` with a readable message.
+6. **Langfuse has the trace** of the run, and the decision is added to it as the score `human_decision`.
+
+A model reaches the tools in one of two ways, and both end in the same three functions in `hack/tools.py`:
+
+| | `hack.agent` | LibreChat |
+| --- | --- | --- |
+| Started by | `uv run python -m hack.agent` | a message in the chat at `http://localhost:3080` |
+| Talks to Mistral | from our code, up to six model calls a run | from the LibreChat container |
+| Reaches the tools | by calling them directly | over MCP, through `hack.server` |
+| Is given | the task text and the cost table | the tools and two sentences of instruction: no task text, no cost table |
+| Traced as | one trace per run | one trace per tool call, and LibreChat's own trace of the turn |
+
+## What a model cannot do
+
+- **Decide.** No tool approves, rejects or executes: not in `hack/tools.py`, not in the MCP server.
+  `hack.decide` refuses when it is not run from a terminal.
+- **Get past the gate.** The dry run is written by one SQL statement in `hack/store.py` that reads the
+  `decisions` table. With no recorded approval it selects nothing, so nothing is logged.
+- **Change the record.** The four tables (`forecasts`, `proposals`, `decisions`, `action_log`) are append-only.
+  A proposal's status is worked out from them, not stored.
+- **Reach anything outside.** An approved action is a row and a message. Every published port is on 127.0.0.1.
+
+## Where to change what
+
+| To change | Edit |
+| --- | --- |
+| The task the model is given, and the actions it may propose | `config/actions.toml` |
+| What each action costs at a given level | `config/costs.toml`; `PREREG.md` limits what it may be tuned on |
+| The forecast query | `sql/forecast.sql`, called from `hack/forecast.py` |
+| What a model can call | `hack/tools.py`; the agent and the MCP server both wrap it |
+| The tables and the gate | `sql/proposals.sql` and `hack/store.py` |
+| What is traced | `hack/agent.py`, `hack/tools.py`, `hack/tracing.py` |
+| The chat's model and its MCP servers | `config/librechat.yaml` |
+| The stack's ports and wiring | `compose/stack.override.yml`; `vendor/` is never edited |
+
+## Beside the loop
+
+- **The backtest** (`hack/backtest.py`, `hack/policies.py`) replays the forecast and the agent over past days
+  under `PREREG.md`. Its proposals go to a database of their own, `hack_backtest`, and `hack/cache.py` keeps
+  forecasts and the agent's answers on disk.
+- **There are two ClickHouse servers.** Ours is on port 8125 and has the forecast functions. The other, on
+  8123, belongs to the Agentic Data Stack and holds Langfuse's data.
+- **`hack/clickhouse.py` is the one way our code talks to ClickHouse**: SQL over HTTP. `HACK_DB` moves the
+  proposal tables to another database; the series are always read from `hack`.

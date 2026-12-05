@@ -181,6 +181,11 @@ Before 10:30, so the same limit holds: plumbing, harness, tests.
   LibreChat without one; a second run with the key put it back. In `docs/timings.md`.
 - 08:49: VassoD invited to the repo, on Alex's word.
 
+**Architecture page** (09:39 to 09:41). Asked for by Alex. No code changed.
+
+- `docs/architecture.md`: one page on what was already built. A diagram of the loop, one pass through it, what
+  a model cannot do, and where to change what.
+
 ## Rebuild from an empty repo
 
 If the hosts rule out prior work, this is what to redo by hand, in order:

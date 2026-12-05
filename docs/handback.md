@@ -109,7 +109,8 @@ Mistral Large 4 today: 164 calls. The held-back run was 95 of them, 134,360 toke
 3. Pull the gauge readings: `uv run python -I scripts/pull_pegel.py`. This only saves files.
 4. If anything is committed before 10:30, move the tag and push both: `git tag -f pre-event`, `git push`,
    `git push -f origin pre-event`. The repo is on GitHub, private (`beverage/mistral-hackathon`), since
-   Friday 16:08. VassoD was invited on Saturday at 08:49, with write access, and once she accepts follows "From a fresh clone" in the README.
+   Friday 16:08. VassoD was invited on Saturday at 08:49, with write access, and once she accepts follows
+   "From a fresh clone" in the README.
    - **An agent session is now refused edits in a checkout on `main`.** Until the fan-out it edits in a
      worktree and `main` is fast-forwarded to its branch, with no pull request; or a person sets
      `GUARD_ALLOW_MAIN=1` in the agent's environment. From the fan-out it opens a pull request (`AGENTS.md`).

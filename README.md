@@ -6,6 +6,7 @@ proves the loop on one laptop so that Saturday's work is the idea, not the setup
 `HANDOFF.md` holds the rules, the loop to prove, the milestones and the working rules. Read it first.
 `docs/handback.md` is where things stood on Friday evening: what broke, and what is left for Saturday, in order.
 `AGENTS.md` holds the rules for changing this repo, for people and for agents; see "Changing the repo" below.
+`docs/architecture.md` is one page on how the parts fit, with a diagram.
 
 ## From a fresh clone
 

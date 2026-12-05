@@ -1,7 +1,7 @@
 # Ahead of Time: forecast, then prescribe
 
 For the Mistral × ClickHouse hackathon (Paris, 5 December 2026). A battery of 10 MWh in Germany-Luxembourg sells
-on the day-ahead market. Each day, Timestral forecasts tomorrow's price from SQL in ClickHouse, Mistral Large 4
+on the day-ahead market. Each day, Timestral forecasts tomorrow's price, ClickHouse keeps it, Mistral Large 4
 proposes one of five actions for the battery, a second agent reviews it, and a person approves or rejects it. An
 approved action is recorded as a dry run, and every run is traced in Langfuse. Nothing trades.
 
@@ -70,7 +70,7 @@ For a team member who has this repo and nothing else. The repo is private on Git
   (`vendor/agentic-data-stack/.env`), so each person sees only their own traces and proposals.
 - **Step 4 loads the development period only**, up to 15 October 2026. Later prices are held back until
   `PREREG-PRICES.md` is in force; see Backtest.
-- **ClickHouse Cloud** can stand in for the local ClickHouse: set `CLICKHOUSE_URL`, `CLICKHOUSE_USER` and
+- **The demo runs on ClickHouse Cloud** (Alex, `docs/decisions/`), which can stand in for the local ClickHouse: set `CLICKHOUSE_URL`, `CLICKHOUSE_USER` and
   `CLICKHOUSE_PASSWORD` in `.env` (`.env.example` names them). Cloud has no `aiForecast`, so it can serve the
   forecasts already stored there but cannot make a new one: `get_forecast` fails on a day that is not stored.
   The venue's network blocks port 8443, so Cloud is reached on 443.

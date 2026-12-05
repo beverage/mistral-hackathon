@@ -42,11 +42,11 @@ def init() -> None:
             run(statement)
 
 
-def save_forecast(series: str, asof: str, horizon: int, shown: dict) -> str:
-    """Record exactly what a model was shown. Returns the forecast id."""
+def save_forecast(series: str, asof: str, horizon: int, shown: dict, model: str = "") -> str:
+    """Record exactly what a model was shown, and which forecast model made it. Returns the forecast id."""
     forecast_id = "f-" + secrets.token_hex(4)
     insert("forecasts", {"forecast_id": forecast_id, "series": series, "asof": asof,
-                         "horizon": horizon, "shown": json.dumps(shown)})
+                         "horizon": horizon, "shown": json.dumps(shown), "model": model})
     return forecast_id
 
 
@@ -76,9 +76,20 @@ def get_proposal(proposal_id: str) -> dict:
                      "WHERE proposal_id = {id:String} ORDER BY decided_at", {"id": proposal_id})
     log = rows("SELECT executed_at, dry_run, message FROM {db:Identifier}.action_log "
                "WHERE proposal_id = {id:String} ORDER BY executed_at", {"id": proposal_id})
+    reviews = rows("SELECT reviewer, verdict, note, reviewed_at FROM {db:Identifier}.reviews "
+                   "WHERE proposal_id = {id:String} ORDER BY reviewed_at", {"id": proposal_id})
     status = "executed" if log else decisions[0]["decision"] if decisions else "pending"
     return {**found[0], "figures": json.loads(found[0]["figures"]), "status": status,
-            "decision": decisions[0] if decisions else None, "execution": log[0] if log else None}
+            "decision": decisions[0] if decisions else None, "execution": log[0] if log else None,
+            "review": reviews[-1] if reviews else None}
+
+
+def review(proposal_id: str, reviewer: str, verdict: str, note: str) -> None:
+    """Record the critic's verdict on a proposal. It changes nothing about the gate: only a person decides."""
+    if verdict not in ("agree", "concern"):
+        raise ValueError("verdict must be 'agree' or 'concern'")
+    get_proposal(proposal_id)  # raises if there is no such proposal
+    insert("reviews", {"proposal_id": proposal_id, "reviewer": reviewer, "verdict": verdict, "note": note})
 
 
 def pending() -> list[dict]:

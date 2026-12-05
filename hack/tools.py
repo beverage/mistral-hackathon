@@ -10,7 +10,7 @@ inside get_forecast a span for the forecast itself (hack/forecast.py).
 from datetime import datetime
 
 from hack import catalogue, store, tracing
-from hack.forecast import QUANTILES, fetch_forecast, last_reading
+from hack.forecast import MODEL, QUANTILES, fetch_forecast, last_reading
 
 STEP_S = 900  # seconds between readings
 CONTEXT = 4096  # readings of history the forecast model is given
@@ -36,7 +36,7 @@ def get_forecast(series: str, horizon_hours: int, asof: datetime) -> dict:
         "forecast": [{k: v for k, v in row.items() if k != "step"}
                      for row in steps if row["step"] % per_row == 0 or row["step"] == horizon],
     }
-    forecast_id = store.save_forecast(series, f"{asof:%Y-%m-%d %H:%M:%S}", horizon, shown)
+    forecast_id = store.save_forecast(series, f"{asof:%Y-%m-%d %H:%M:%S}", horizon, shown, model=MODEL)
     return {"forecast_id": forecast_id, "series": series, **shown}
 
 

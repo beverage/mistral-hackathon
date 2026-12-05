@@ -24,6 +24,9 @@ def show(proposal: dict) -> None:
     print(f"  reason  {proposal['reason']}")
     for figure in proposal["figures"]:
         print(f"  figure  {figure['ts']}  {figure['quantile']:8} {figure['value']}")
+    if proposal["review"]:
+        review = proposal["review"]
+        print(f"  critic  {review['verdict']} ({review['reviewer']}): {review['note']}")
     if proposal["decision"]:
         decision = proposal["decision"]
         note = f" ({decision['note']})" if decision["note"] else ""

@@ -903,3 +903,19 @@ installed code and from what the join left in the repo. Teamroom itself was not 
   too, and refuses a note with a key in it.
 - Not tried: teamroom from inside a worktree, where by its code it installs its Claude hooks on first use; an
   overlapping edit being paused; the Codex side.
+
+## The Texas cold-snap test (Saturday 5 December 2026, 11:07 to 11:16)
+
+A first look at the Texas idea on development years, `hack/coldsnap.py`. Its result is in `docs/coldsnap-2011.txt`.
+
+- Downloads: the `ercot` file from Hugging Face, 14.5 MB, and eight temperature files from Open-Meteo, about
+  3.5 MB each. Loading them, 18 series and 2.7 million rows: 9 s.
+- One forecast with 4,096 hours of history, 168 hours ahead: 0.8 s from the load alone, 1.4 to 1.5 s with a
+  temperature series as an input known in advance. 93 forecasts in 94 s.
+- **`aiForecastMultivariate` fails on a reading that is not a number**, and says only "time-series UDF failed".
+  The ERCOT file has one such reading per zone per year: the hour the clocks skip in March. The loader fills it.
+- **`HAVING nan > 0` is always false.** `nan` is a literal in ClickHouse, so a column given that name is not
+  what gets compared. The first check for missing readings found none because of it.
+- **An alias with a column's name hid the column in WHERE**, as in M3. The weighted temperature came out empty.
+- Not run: the eight zones, about 15 minutes. The model service takes one call at a time, so the run would
+  hold it for that long.

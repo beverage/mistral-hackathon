@@ -35,7 +35,9 @@ DEV_END = "2026-10-15"
 
 def clickhouse(sql: str, body: bytes | None = None) -> str:
     url = CLICKHOUSE + "/?" + urllib.parse.urlencode({"query": sql})
-    request = urllib.request.Request(url, data=body, method="POST")
+    auth = {k: v for k, v in (("X-ClickHouse-User", os.environ.get("CLICKHOUSE_USER")),
+                              ("X-ClickHouse-Key", os.environ.get("CLICKHOUSE_PASSWORD"))) if v}
+    request = urllib.request.Request(url, data=body, method="POST", headers=auth)
     try:
         with urllib.request.urlopen(request, timeout=300) as response:
             return response.read().decode()

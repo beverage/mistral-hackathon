@@ -14,10 +14,48 @@ CREATE TABLE IF NOT EXISTS {db:Identifier}.forecasts
     series      LowCardinality(String),
     asof        DateTime('UTC'),
     horizon     UInt32,
-    shown       String
+    shown       String,
+    model       LowCardinality(String) DEFAULT ''  -- which Timestral size made it, for example timestral-209m
 )
 ENGINE = MergeTree
 ORDER BY (created_at, forecast_id);
+
+-- Tables made before the model column existed get it here.
+ALTER TABLE {db:Identifier}.forecasts ADD COLUMN IF NOT EXISTS model LowCardinality(String) DEFAULT '';
+
+-- The critic's review of a proposal: a second model reads the proposal and the
+-- forecast it rests on, and says whether it agrees. It decides nothing: the
+-- person sees the review beside the proposal.
+CREATE TABLE IF NOT EXISTS {db:Identifier}.reviews
+(
+    proposal_id String,
+    reviewed_at DateTime64(3, 'UTC') DEFAULT now64(3),
+    reviewer    LowCardinality(String),
+    verdict     Enum8('agree' = 1, 'concern' = 2),
+    note        String
+)
+ENGINE = MergeTree
+ORDER BY (proposal_id, reviewed_at);
+
+-- Forecasts of every series at once, made by sql/forecast_all.sql: one row per
+-- series and future step, with when it was made and by which model.
+CREATE TABLE IF NOT EXISTS {db:Identifier}.series_forecasts
+(
+    run_id   String,
+    made_at  DateTime64(3, 'UTC') DEFAULT now64(3),
+    model    LowCardinality(String),
+    series   LowCardinality(String),
+    asof     DateTime('UTC'),
+    step     UInt32,
+    ts       DateTime('UTC'),
+    median   Float64,
+    q10      Float64,
+    q90      Float64,
+    q01      Float64,
+    q99      Float64
+)
+ENGINE = MergeTree
+ORDER BY (series, made_at, step);
 
 CREATE TABLE IF NOT EXISTS {db:Identifier}.proposals
 (

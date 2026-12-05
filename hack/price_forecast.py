@@ -29,8 +29,14 @@ CONTEXT, STEP_S = 4096, 900  # about 42 days of quarter-hours; one price every 1
 # arm -> the weather series forecast_weather.sql is shown; None: made outside ClickHouse, stored by --load-local
 ARMS = {"prices_only": "", "with_weather": None}
 LAST_DEVELOPMENT_DAY = date(2026, 10, 15)  # later days are held back until PREREG-PRICES.md is in force
+PREREG_PRICES = SQL.parent / "PREREG-PRICES.md"
 LEVELS = (("q10", 0.1), ("median", 0.5), ("q90", 0.9))
 BASELINES = ("yesterday", "week_before")  # the price at the same local time on D-1 and on D-7
+
+
+def held_back_open() -> bool:
+    """True once PREREG-PRICES.md is in force: days after LAST_DEVELOPMENT_DAY may then be stored and scored."""
+    return PREREG_PRICES.exists() and "Status: in force" in PREREG_PRICES.read_text().splitlines()
 
 
 def _utc_midnight(day: date) -> datetime:
@@ -193,8 +199,8 @@ def load_local(folder: Path, series: str = "PRICE_DE_LU", model: str = "timestra
     stored = 0
     for path in sorted(folder.glob("*.json")):
         day = date.fromisoformat(path.stem)
-        if day > LAST_DEVELOPMENT_DAY:
-            raise SystemExit(f"{path}: {day} is held back")
+        if day > LAST_DEVELOPMENT_DAY and not held_back_open():
+            raise SystemExit(f"{path}: {day} is held back: PREREG-PRICES.md is not in force")
         if _stored(day, series, arm):
             continue
         asof, steps = asof_for(day), json.loads(path.read_text())
@@ -220,13 +226,15 @@ def main() -> int:
     parser.add_argument("--arm", default="prices_only", choices=sorted(ARMS),
                         help="with_weather: the forecast shown the weather as forecast the day before")
     parser.add_argument("--model", default="timestral-209m-local", help="the model name --load-local stores")
+    parser.add_argument("--last", type=date.fromisoformat, default=LAST_DEVELOPMENT_DAY,
+                        help="the last delivery day of --days; after 2026-10-15 once PREREG-PRICES.md is in force")
     args = parser.parse_args()
+    if max(args.last, args.day or args.last) > LAST_DEVELOPMENT_DAY and not held_back_open():
+        parser.error(f"{max(args.last, args.day or args.last)} is held back: PREREG-PRICES.md is not in force")
     if args.load_local:
         print(f"{load_local(args.load_local, args.series, args.model, args.arm)} days stored from {args.load_local}")
         return 0
     if args.day:
-        if args.day > LAST_DEVELOPMENT_DAY:
-            parser.error(f"{args.day} is held back: development days end on {LAST_DEVELOPMENT_DAY}")
         started = time.monotonic()
         steps = steps_for(args.day, args.series, args.arm)
         print(f"{args.series} {args.day}: {len(steps)} steps from asof {asof_for(args.day)} UTC, "
@@ -235,7 +243,7 @@ def main() -> int:
             print(f"{s['step']:>3} {s['ts']}  {s['median']:>8.1f}  [{s['q10']:.1f}, {s['q90']:.1f}]")
         return 0
 
-    last = LAST_DEVELOPMENT_DAY
+    last = args.last
     first = last - timedelta(days=args.days - 1)
     started, made = time.monotonic(), 0
     for n in range(args.days):

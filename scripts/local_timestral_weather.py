@@ -7,7 +7,9 @@ delivery day. For a ClickHouse without aiForecastMultivariate.
 Reads data/history/prices/PRICE_DE_LU.json and data/history/weather/<CITY>.json. For each development day D: the
 4,096 prices up to the last quarter-hour of D-1 in Berlin, and the weather over those quarter-hours and the
 quarter-hours of D, as forecast the day before. Writes data/cache/local-forecast/PRICE_DE_LU-with_weather/<D>.json
-in the shape `hack.price_forecast --load-local` stores. Days already there are skipped. Development days only.
+in the shape `hack.price_forecast --load-local` stores. Days already there are skipped. Development days only,
+unless PREREG-PRICES.md is in force: then --last may be a later day. --no-weather makes arm prices_only, in
+data/cache/local-forecast/PRICE_DE_LU/, for the days vertical 2's scripts/local_timestral.py has not made.
 Days are run in groups of the same length (92, 96 or 100 quarter-hours), so no day is shown the weather of D+1.
 """
 import argparse
@@ -25,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PRICES = ROOT / "data" / "history" / "prices" / "PRICE_DE_LU.json"
 WEATHER = ROOT / "data" / "history" / "weather"
 OUT = ROOT / "data" / "cache" / "local-forecast" / "PRICE_DE_LU-with_weather"
+PREREG_PRICES = ROOT / "PREREG-PRICES.md"
 CITIES, VARIABLES = ("HAMBURG", "BERLIN", "MUNICH"), ("temperature_2m_previous_day1",
                                                      "wind_speed_100m_previous_day1",
                                                      "shortwave_radiation_previous_day1")
@@ -40,7 +43,14 @@ def utc_midnight(day: date) -> datetime:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--days", type=int, default=337)
-    days = [DEV_LAST - timedelta(n) for n in range(parser.parse_args().days)][::-1]
+    parser.add_argument("--last", type=date.fromisoformat, default=DEV_LAST)
+    parser.add_argument("--no-weather", action="store_true", help="arm prices_only: no covariates")
+    args = parser.parse_args()
+    if args.last > DEV_LAST and not (PREREG_PRICES.exists()
+                                     and "Status: in force" in PREREG_PRICES.read_text().splitlines()):
+        raise SystemExit(f"{args.last} is held back: PREREG-PRICES.md is not in force")
+    out = OUT.with_name("PRICE_DE_LU") if args.no_weather else OUT
+    days = [args.last - timedelta(n) for n in range(args.days)][::-1]
     raw = json.loads(PRICES.read_text())
     stamps = [datetime.fromtimestamp(s, timezone.utc).replace(tzinfo=None) for s in raw["unix_seconds"]]
     index = {at: n for n, at in enumerate(stamps)}
@@ -51,7 +61,7 @@ def main() -> None:
         weather += [dict(zip(times, answer[variable])) for variable in VARIABLES]
     groups = defaultdict(list)  # steps -> [(day, first, context, covariates)]
     for day in days:
-        if (OUT / f"{day}.json").exists():
+        if (out / f"{day}.json").exists():
             continue
         first = utc_midnight(day)
         steps = (utc_midnight(day + timedelta(1)) - first) // timedelta(minutes=15)
@@ -65,25 +75,26 @@ def main() -> None:
             raise SystemExit(f"{day}: weather missing over its context or the day")
         groups[steps].append((day, first, context, covariates))
     if not groups:
-        print(f"all {len(days)} days already in {OUT}")
+        print(f"all {len(days)} days already in {out}")
         return
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = TimestralForecaster.from_pretrained(MODEL, device=device)
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     done = 0
     for steps, todo in groups.items():
         for start in range(0, len(todo), BATCH):
             batch = todo[start:start + BATCH]
             forecast = model.forecast(np.array([b[2] for b in batch], dtype=np.float32), prediction_length=steps,
-                                      known_covariates=np.array([b[3] for b in batch], dtype=np.float32))
+                                      known_covariates=None if args.no_weather else
+                                      np.array([b[3] for b in batch], dtype=np.float32))
             cases = {key: forecast.quantile(q)[:, 0].cpu().numpy() for key, q in QUANTILES.items()}
             for row, (day, first, *_) in enumerate(batch):
-                out = [{"step": n + 1, "ts": f"{first + n * timedelta(minutes=15):%Y-%m-%d %H:%M:%S}",
+                steps_out = [{"step": n + 1, "ts": f"{first + n * timedelta(minutes=15):%Y-%m-%d %H:%M:%S}",
                         **{key: round(float(cases[key][row, n]), 4) for key in QUANTILES}} for n in range(steps)]
-                (OUT / f"{day}.json").write_text(json.dumps(out))
+                (out / f"{day}.json").write_text(json.dumps(steps_out))
             done += len(batch)
             print(f"{done} days forecast on {device}", flush=True)
-    print(f"{done} days written to {OUT}")
+    print(f"{done} days written to {out}")
 
 
 if __name__ == "__main__":

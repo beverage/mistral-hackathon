@@ -1054,3 +1054,32 @@ All on the laptop, at the venue, against the remote ClickHouse unless it says lo
 - Exploratory, not in `PREREG-PRICES.md` (#43): the forecast's chosen action is hindsight's on 29 of 51 days and
   keeps 43,989 EUR of hindsight's 48,233; the naive `midday_to_evening` keeps 12,136.
 - The weather file had no gap to 5 December: it was pulled on the day.
+
+## One forecast for tomorrow, made here and stored on Cloud (Saturday 5 December 2026, 15:50 to 15:55)
+
+For the demo's question about tomorrow. Cloud has no `aiForecast`; the stack on Alex's laptop has it. So the
+4,096 prices up to 5 December 22:45 UTC were read from Cloud and handed to `aiForecastMultivariate` on port 8125
+as a literal: the `SELECT` of `sql/forecast_weather.sql` with no weather, and nothing written to the local
+ClickHouse. The 96 steps were then stored on Cloud with `price_forecast --load-local`.
+
+| What | Time | Notes |
+| --- | --- | --- |
+| Reading 4,096 prices from Cloud | 0.8 s | 24 Oct 07:00 to 5 Dec 22:45 UTC, no gap |
+| One forecast of 96 steps, the model service on CPU | 0.9 s | timed on 5 December's history, with the start of Python |
+| `--load-local --model timestral-209m`, one day | not timed | delivery day 2026-12-06, arm `prices_only`, 96 rows |
+
+- **Two code paths are now stored side by side.** Delivery day 6 December is `timestral-209m`, from the model
+  service (revision `9874d25`). Every earlier day is `timestral-209m-local`, from `scripts/local_timestral.py`.
+  The weights and the context are the same.
+- **The two do not agree to the decimal.** The same method on 5 December, against the day stored there: the
+  median differs by 4.92 EUR/MWh on average and by 18.00 at most over 96 steps, on medians of 227 to 348. Why
+  was not looked into.
+- 6 December has no `with_weather` arm.
+- The backtest is not touched: its last day is the last whole day of prices, 5 December.
+- `tools.get_forecast` then answered on Cloud for 6 December and for 3 December, with the proposal tables in a
+  scratch database, `hack_rehearsal`. On 6 December every action but `hold` loses money in the low case; the
+  best median is `night_to_evening`, 544 EUR, with a low case of -88.
+- **Surprise, just before:** the chat's MCP server, started at 14:51, still read the local ClickHouse after `.env`
+  was pointed at Cloud at 15:21, because `.env` is read once, at start. The chat said it could forecast up to
+  16 October only. The server was started again at 15:47, then LibreChat.
+- The script that did this was a one-off and is not in the repo.

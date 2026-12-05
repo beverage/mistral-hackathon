@@ -44,10 +44,10 @@ def test_a_tie_goes_to_hold():
     assert result["naive"] == "hold" and result["rows"][0]["hindsight"] == "hold"
 
 
-def forecast_of(prices: dict, swap: bool = False):
-    """A forecaster that knows the day's prices, or one whose medians are negated."""
+def forecast_of(prices: dict, swap: bool = False, band: float = 10):
+    """A forecaster that knows the day's prices, or one whose medians are negated; q10 and q90 `band` away."""
     def forecaster(day):
-        rows = [{"ts": at, "median": price, "q10": price - 10, "q90": price + 10} for at, price in prices.items()]
+        rows = [{"ts": at, "median": price, "q10": price - band, "q90": price + band} for at, price in prices.items()]
         if swap:
             for row in rows:
                 row["median"] = -row["median"]
@@ -63,6 +63,7 @@ def test_forecast_only_takes_the_highest_median_and_is_scored_on_the_prices_the_
     wrong = backtest_prices.backtest(MODEL, DAYS[:1], prices, forecast_of(prices, swap=True))
     assert wrong["rows"][0]["forecast_only"] != "night" and wrong["forecast_only_eur"] <= 0
     assert "Forecast only" in backtest_prices.show(right, "X", DAYS[0], DAYS[0])
+    assert "850.00 EUR, 100.0% of the achievable gain" in backtest_prices.show(right, "X", DAYS[0], DAYS[0])
 
 
 def test_the_last_whole_day_skips_a_day_with_a_missing_quarter_hour():
@@ -70,3 +71,24 @@ def test_the_last_whole_day_skips_a_day_with_a_missing_quarter_hour():
     assert backtest_prices.last_whole_day(MODEL, prices, DAYS[0]) == DAYS[2]
     prices.pop(max(prices))
     assert backtest_prices.last_whole_day(MODEL, prices, DAYS[0]) == DAYS[1]
+
+
+def test_the_agent_row_scores_its_kept_answers_counts_a_missing_proposal_as_hold_and_lists_the_misses():
+    prices = {**day_prices(DAYS[0], {1: 10.0, 5: 100.0}), **day_prices(DAYS[1], {11: 0.0, 16: 100.0}),
+              **day_prices(DAYS[2], {})}
+    answers = {DAYS[0]: {"action_id": "night"}, DAYS[1]: {"action_id": None}}  # no answer kept for the third day
+    result = backtest_prices.backtest(MODEL, DAYS, prices, forecast_of(prices, band=200), "midday", answers)
+    assert [row["agent"] for row in result["rows"]] == ["night", "hold"]
+    assert result["agent_eur"] == 800.0 and result["naive_eur"] == 850.0
+    assert result["rows"][0]["flagged"]  # charging at 210 and selling at -100 loses
+    text = backtest_prices.show(result, "X", DAYS[0], DAYS[1])
+    assert "Runs without a valid proposal, scored as hold: 1." in text
+    assert "Risk checker's flags: 1; the flagged proposals earned 800.00 EUR" in text
+    assert "Mean euros a day: 800.00 on flagged days, 0.00 on the others. On 1 of the 1 flagged days" in text
+    assert "| 2026-09-02 | hold | 0.00 | 900.00 | 900.00 |" in text and "Misses: 1 days" in text
+
+
+def test_a_sample_is_spread_over_the_days_from_the_first():
+    days = backtest_prices.days(date(2026, 1, 1), date(2026, 1, 10))
+    assert backtest_prices.spread(days, 5) == days[::2]
+    assert backtest_prices.spread(days, None) == days and backtest_prices.spread(days, 20) == days

@@ -3,6 +3,7 @@
 times in UTC, one value every 15 minutes, up to the end of the development period.
 
     uv run python -I scripts/load_weather.py
+    uv run python -I scripts/load_weather.py --held-back   # to the end of the file, once PREREG-PRICES is in force
 
 Safe to re-run: each series is dropped and inserted again. A time with no value is left out and counted.
 Standard library only.
@@ -13,13 +14,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves this folder off the path
-from load_prices import DEV_END, ROOT, clickhouse  # noqa: E402
+from load_prices import DEV_END, ROOT, clickhouse, prereg_commit  # noqa: E402
 from pull_weather import CITIES, OUT, VARIABLES  # noqa: E402
 
 LAST = datetime.fromtimestamp(DEV_END, timezone.utc).strftime("%Y-%m-%dT%H:%M")  # the same line as the prices
 
 
 def main() -> int:
+    last = "9999" if "--held-back" in sys.argv[1:] and prereg_commit() else LAST
     for statement in (ROOT / "sql" / "points.sql").read_text().split(";"):
         if statement.strip():
             clickhouse(statement)
@@ -27,7 +29,7 @@ def main() -> int:
         answer = json.loads((OUT / f"{city}.json").read_text())["minutely_15"]
         for suffix, variable in VARIABLES.items():
             name = f"WX_{city}_{suffix}"
-            pairs = [(t, v) for t, v in zip(answer["time"], answer[variable]) if t <= LAST]
+            pairs = [(t, v) for t, v in zip(answer["time"], answer[variable]) if t <= last]
             lines = [f"{name}\t{t.replace('T', ' ')}:00\t{v}" for t, v in pairs if v is not None]
             clickhouse(f"ALTER TABLE hack.points DROP PARTITION '{name}'")
             clickhouse("INSERT INTO hack.points FORMAT TSV", "\n".join(lines).encode())

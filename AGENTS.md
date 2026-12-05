@@ -44,6 +44,12 @@ in `docs/prep-log.md`: say so when asked what was brought.
 **Changes go through pull requests now**, as rule 2 says. The direct pushes to `main` that Alex allowed "until
 Saturday" (4 Dec, 16:58) are over.
 
+**The idea is day-ahead electricity prices and a battery** (Alex, 5 Dec, 11:27): European day-ahead prices from
+public data, a price forecast, and one charge and discharge plan proposed for a person to approve. The customer
+is a battery operator in France with 10 MWh (11:39); France is built first and Germany's data is pulled too.
+The Texas plant room of 10:40 is dropped. `hack/backtest.py` is Kaub's pre-registration in code: the prices
+backtest goes in a file of its own, under a pre-registration of its own.
+
 **Cutoffs on the day:** not set yet. Alex writes them on this line.
 
 **Decisions** that constrain someone else or reverse a direction get one short file each in `docs/decisions/`

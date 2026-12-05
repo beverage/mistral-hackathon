@@ -21,13 +21,14 @@ room can follow the demo script from the README alone.
 ## You give
 
 `README.md` for a judge, `docs/pitch.md`, `docs/demo-script.md`, `docs/sources.md`, the video, the slide of
-misses, and the Langfuse link.
+misses, and the Langfuse link. And seam 6 in `README.md`: the look, in `brand/`, which the console and the chat
+take from you.
 
 ## Files
 
-Yours: `README.md`, `docs/pitch.md` (new), `docs/demo-script.md` (new), `docs/sources.md` (new). Not yours:
-everything under `hack/`, `config/`, `sql/` and `scripts/`, and the tables in `docs/*.txt`, which verticals 1
-and 2 print.
+Yours: `README.md`, `docs/pitch.md` (new), `docs/demo-script.md` (new), `docs/sources.md` (new), `brand/` (new).
+Not yours: everything under `hack/`, `config/`, `sql/` and `scripts/`, and the tables in `docs/*.txt`, which
+verticals 1 and 2 print.
 
 ## Steps
 
@@ -38,30 +39,35 @@ and 2 print.
    noon; what it costs to get it wrong; forecast, three cases per action, one proposal, a flag, a person's
    approval; the table of four policies; the misses; what we do not claim. Numbers are `TODO` until seam 5's
    files exist.
-3. **Sources for the battery's assumed figures**, `docs/sources.md`: two hours of storage (5 MW for 10 MWh), 90%
+3. **The brand, early: the console and the chat take it from you.** Choose the look for the deck, then commit it
+   as `brand/`: `brand/tokens.css` with the twelve variables seam 6 names, one to a line; `brand/logo.svg`; and
+   the font as files in `brand/fonts/`, with its licence noted in `docs/sources.md`. One theme. Merge it on its
+   own and tell Ziad in the room. *Check:* `grep -c -- '--brand-' brand/tokens.css` gives 12; the console shows
+   your colours.
+4. **Sources for the battery's assumed figures**, `docs/sources.md`: two hours of storage (5 MW for 10 MWh), 90%
    round-trip efficiency, one cycle a day, and that a battery of this size bids in the day-ahead auction without
    moving the price. Each with a published source, its page, and the figure as the source states it. Where the
    source disagrees with `config/battery.toml`, tell vertical 2: do not edit the file.
-4. **The Langfuse project for the judges.** A person's: create the cloud project and put its three values
+5. **The Langfuse project for the judges.** A person's: create the cloud project and put its three values
    (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`) in `.env` on the laptop that runs the demo,
    by hand. They are never pasted into chat, a file in git, or an agent's prompt. *Check:* one agent run from
    vertical 3 shows up in the cloud project.
-5. **The demo script**, `docs/demo-script.md`, timed to the second, with the exact words typed and clicked:
+6. **The demo script**, `docs/demo-script.md`, timed to the second, with the exact words typed and clicked:
    the question in LibreChat; the proposal appearing in the console with its band and its three cases; a flagged
    proposal; a person approving and the dry-run message; the trace with both agents, the scores and the cost; the
    table. One rehearsal with a stopwatch before recording.
-6. **The README for a judge**: what it is in three sentences, the picture of the loop, how to run it, the two
+7. **The README for a judge**: what it is in three sentences, the picture of the loop, how to run it, the two
    tables, the misses, what was brought, what is not claimed. The commands that are there now stay, lower down.
-7. **The slide of misses**: the days the agent's action lost money or earned less than the naive one, with their
+8. **The slide of misses**: the days the agent's action lost money or earned less than the naive one, with their
    cost, from `docs/backtest-prices-held-back.txt`. 3 and 4 December by name, whatever happened on them.
-8. **The video and the submission**, a person's. Record after the held-back run; submit with time to spare.
+9. **The video and the submission**, a person's. Record after the held-back run; submit with time to spare.
 
 ## Defaults
 
 - The demo runs on Alex's laptop, where the stacks are. The video is the fallback if the live demo fails.
 - A share link to one good trace as well as the project link, if the pack allows it.
-- The deck and the video's title cards take their colours, font and logo from `brand/` (seam 6 in `README.md`),
-  once vertical 4 has merged it, so that the deck, the console and the chat look like one product.
+- The deck and the video's title cards use the same colours, font and logo as `brand/` (seam 6 in `README.md`),
+  so that the deck, the console and the chat look like one product.
 - **Open, Alex's:** whether the repository goes public, and when.
 
 ## Traps

@@ -75,8 +75,8 @@ before you start.
 **The demo** has two surfaces. LibreChat is where a person asks open questions and gets forecasts and proposals;
 the console is where a person approves or rejects. The terminal approval stays as the thing that works first.
 
-**If we are behind**, France is cut first, then weather. The German backtest table and one traced, approved
-proposal are kept at all costs.
+**If we are behind**, the chat's restyle is cut first, then France, then weather. The German backtest table and
+one traced, approved proposal are kept at all costs.
 
 **Contracts between the verticals**, kept by vertical 3:
 

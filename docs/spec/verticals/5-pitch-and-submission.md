@@ -60,6 +60,8 @@ and 2 print.
 
 - The demo runs on Alex's laptop, where the stacks are. The video is the fallback if the live demo fails.
 - A share link to one good trace as well as the project link, if the pack allows it.
+- The deck and the video's title cards take their colours, font and logo from `brand/` (seam 6 in `README.md`),
+  once vertical 4 has merged it, so that the deck, the console and the chat look like one product.
 - **Open, Alex's:** whether the repository goes public, and when.
 
 ## Traps

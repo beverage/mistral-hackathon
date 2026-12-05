@@ -1,0 +1,61 @@
+# The battery, and the fixed list of things it may be told to do on one day.
+#
+# Prices and the battery only: no site load, no tariff, no grid fee, no wear. hack/battery.py reads this file
+# and works out what each action earns on a day's day-ahead prices. Nothing else reads it yet: the agent's task
+# text and the wiring into the gate belong to another change.
+
+[battery]
+energy_mwh = 10.0             # Decided by Alex, 5 December 2026. Read here as the energy a full charge buys.
+power_mw = 5.0                # ASSUMPTION, not confirmed by Alex: two hours to fill or to empty.
+round_trip_efficiency = 0.85  # ASSUMPTION, not confirmed by Alex: of 10 MWh bought, 8.5 MWh is sold.
+cycles_per_day = 1            # ASSUMPTION, not confirmed by Alex: at most one full cycle a day.
+zone = "Europe/Paris"         # The clock the windows below are read on.
+
+# The actions. Same shape as the entries in config/actions.toml: an id and a description, so the gate can take
+# them as they are. `charge` and `discharge` are the local times at which the two windows open. Each window
+# lasts energy_mwh / power_mw hours: two hours with the figures above.
+#
+# A FIRST LIST. The four pairs were chosen on the development prices and on nothing later: PRICE_FR from
+# 1 October 2025 to 15 October 2026 21:45 UTC, 380 days. Of all pairs of windows that open on a whole hour, they
+# are the four that together earn most when the best of them is taken each day, in hindsight. That follows how
+# day-ahead prices usually move: cheap at night and around midday, dear in the morning and in the evening, with
+# the evening peak later in summer.
+#
+# With the battery above, the best of the list earned 93.5% of what the best free plan earned on those 380 days
+# (hack/battery.py: best_action against best_free_plan). That is measured on the days the list was chosen on,
+# so it is not a result. Not done: a choice on German prices, and windows that open on the half hour.
+#
+# Rules hack/battery.py holds the list to:
+#   - `hold` comes first, so that it wins a tie: on a day when nothing earns, the answer is to do nothing.
+#   - No window opens before 03:00. The hour from 02:00 to 03:00 is skipped when the clocks go forward and
+#     played twice when they go back, and a window that keeps clear of it means the same thing every day.
+#   - The discharge window opens when the charge window has closed, or later, and closes by midnight: the
+#     battery starts and ends every day empty.
+
+[[action]]
+id = "hold"
+description = "Do nothing today: no charge and no discharge."
+
+[[action]]
+id = "night_to_morning"
+charge = "03:00"
+discharge = "08:00"
+description = "Charge from 03:00 to 05:00 and sell from 08:00 to 10:00, Paris time."
+
+[[action]]
+id = "night_to_evening"
+charge = "03:00"
+discharge = "18:00"
+description = "Charge from 03:00 to 05:00 and sell from 18:00 to 20:00, Paris time."
+
+[[action]]
+id = "midday_to_evening"
+charge = "13:00"
+discharge = "19:00"
+description = "Charge from 13:00 to 15:00 and sell from 19:00 to 21:00, Paris time."
+
+[[action]]
+id = "midday_to_late_evening"
+charge = "13:00"
+discharge = "21:00"
+description = "Charge from 13:00 to 15:00 and sell from 21:00 to 23:00, Paris time."

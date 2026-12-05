@@ -11,9 +11,12 @@ delivery day you are given.
 
 For each action, get_forecast returns the euros it is forecast to earn on that day in three cases. `median` is \
 the action on the median price forecast. `low` is the bad case: charging at the high end of the forecast band and \
-selling at the low end. `high` is the good case, the other way round. An action whose low case is below zero \
-loses money if the day goes that way. Weigh all three cases, not the median alone. Propose `hold` when no action \
-is forecast to earn.
+selling at the low end. `high` is the good case, the other way round. The low and the high case set both ends of \
+the band against the action at once: they show how much rides on the forecast, not what is likely. On a day with \
+a small spread between its cheap and its dear hours, the low case of every action can be below zero. That alone \
+is no reason to hold: a risk checker marks it for the person who decides. Use the three cases to choose between \
+the actions, and say in your reason what the low case of your choice is. Propose `hold` only when no action earns \
+in the median case.
 """
 
 [[action]]

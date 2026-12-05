@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 from langfuse import get_client
 
 from hack import battery, catalogue, store, tracing
-from hack.forecast import MODEL, last_reading
+from hack.clickhouse import rows
+from hack.forecast import last_reading
 
 # hack.price_forecast is imported where it is used, not here: it imports hack.backtest for its error table,
 # and hack.backtest imports this module, directly and through the agent.
@@ -42,7 +43,7 @@ def get_forecast(series: str, day: date) -> dict:
         return {"error": f"{series} has no price for the evening before {day}: "
                          f"the newest before that day is at {newest['ts']} UTC"}
     try:
-        steps = day_steps(series, day)
+        steps, made_by = day_steps(series, day)
     except ValueError as error:  # not a price series
         return {"error": str(error)}
     model = battery.load()
@@ -56,28 +57,44 @@ def get_forecast(series: str, day: date) -> dict:
         "steps": [{"ts": f"{step['ts']:%Y-%m-%d %H:%M:%S}", **{q: step[q] for q in ("median", "q10", "q90")}}
                   for step in steps],
     }
-    forecast_id = store.save_forecast(series, f"{asof:%Y-%m-%d %H:%M:%S}", len(steps), shown, model=MODEL)
+    forecast_id = store.save_forecast(series, f"{asof:%Y-%m-%d %H:%M:%S}", len(steps), shown, model=made_by)
     return {"forecast_id": forecast_id, **{key: value for key, value in shown.items() if key != "steps"}}
 
 
-def day_steps(series: str, day: date) -> list[dict]:
-    """The price forecast of the delivery day, one row per quarter-hour, as a span in the current trace.
+def day_steps(series: str, day: date) -> tuple[list[dict], str]:
+    """The price forecast of the delivery day, one row per quarter-hour, and the model that made it, as a span
+    in the current trace.
 
-    price_forecast makes it in SQL, or reads the one it made before: it is SQL, so no SDK would trace it."""
+    price_forecast makes it in SQL, or reads the one stored before: it is SQL, so no SDK would trace it. A
+    stored one may have been made outside ClickHouse and loaded (price_forecast.load_local), so the model is
+    read from the rows and not assumed."""
     from hack import price_forecast
 
     asof = price_forecast.asof_for(day)
     with get_client().start_as_current_observation(
             name="timestral-forecast", as_type="span",
             input={"series": series, "day": f"{day:%Y-%m-%d}", "asof": f"{asof:%Y-%m-%d %H:%M:%S}"},
-            metadata={"model": MODEL, "called_through": "aiForecast() in ClickHouse, kept in hack.forecast_steps"},
+            metadata={"read_from": f"{price_forecast.DATABASE}.forecast_steps"},
     ) as span:
         steps = price_forecast.steps_for(day, series)
+        made_by = steps_model(series, day)
         medians = [step["median"] for step in steps]
-        span.update(output={"steps": len(steps), "first_ts": f"{steps[0]['ts']:%Y-%m-%d %H:%M:%S}",
+        span.update(output={"model": made_by, "steps": len(steps), "first_ts": f"{steps[0]['ts']:%Y-%m-%d %H:%M:%S}",
                             "last_ts": f"{steps[-1]['ts']:%Y-%m-%d %H:%M:%S}",
                             "median_min": min(medians), "median_max": max(medians)})
-    return steps
+    return steps, made_by
+
+
+def steps_model(series: str, day: date) -> str:
+    """The model that made the stored price forecast of the delivery day, as its rows say. "" when none is
+    stored; two names when the day was stored by two."""
+    from hack import price_forecast
+
+    found = rows("SELECT DISTINCT model FROM {steps_db:Identifier}.forecast_steps WHERE arm = 'prices_only' "
+                 "AND series = {series:String} AND asof = {asof:DateTime('UTC')} ORDER BY model",
+                 {"steps_db": price_forecast.DATABASE, "series": series,
+                  "asof": f"{price_forecast.asof_for(day):%Y-%m-%d %H:%M:%S}"})
+    return ", ".join(row["model"] for row in found)
 
 
 def day_summary(steps: list[dict], cfg: dict) -> dict:

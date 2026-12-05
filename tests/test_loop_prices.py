@@ -36,6 +36,7 @@ def prices(monkeypatch):
     monkeypatch.setattr(price_forecast, "steps_for", made_up_steps)
     monkeypatch.setattr(tools, "last_reading",
                         lambda series, asof=None: {"ts": f"{asof:%Y-%m-%d %H:%M:%S}", "value": 80.0})
+    monkeypatch.setattr(tools, "steps_model", lambda series, day: "a-made-up-model")
 
 
 # --- what the planner is shown ------------------------------------------------
@@ -46,6 +47,7 @@ def test_get_forecast_stores_the_day_and_shows_the_model_no_steps(prices):
 
     stored = store.get_forecast(answer["forecast_id"])
     assert (stored["series"], stored["asof"], stored["horizon"]) == ("TEST_PRICE", "2026-10-14 21:45:00", 96)
+    assert stored["model"] == "a-made-up-model"  # the model of the rows it was made from, not a constant
     shown = stored["shown"]
     assert (shown["day"], shown["series"]) == ("2026-10-15", "TEST_PRICE")
 
@@ -173,6 +175,8 @@ def test_the_planner_is_given_the_batterys_task_and_nothing_of_the_rhine():
         assert word in prompt
     for rhine in ("Rhine", "Kaub", "barge", "surcharge", " cm"):
         assert rhine not in prompt, rhine
+    # On the development days a flagged day still earns on average, and holding on it earns nothing.
+    assert "no reason to hold" in prompt and "only when no action earns in the median case" in prompt
 
 
 # --- the risk checker -----------------------------------------------------------
@@ -189,11 +193,14 @@ def note_client(content='{"note": "a note"}'):
     return SimpleNamespace(chat=SimpleNamespace(complete=complete), asked=asked)
 
 
-def proposal_with_low_case(low: float) -> str:
-    """A pending proposal for ACTION on a stored forecast in which ACTION's low case is `low` euros."""
+def proposal_with_low_case(low: float, others: tuple[float, ...] = (35.42, -1.89)) -> str:
+    """A pending proposal for ACTION on a stored forecast in which ACTION's low case is `low` euros, and the
+    low cases of two other actions are `others`."""
     shown = {"day": "2026-10-15", "series": "TEST_PRICE", "steps": [], "actions": [
         {"id": "hold", "description": "Do nothing.", "median": 0.0, "low": 0.0, "high": 0.0},
-        {"id": ACTION, "description": "Charge at midday.", "median": 1220.96, "low": low, "high": 2670.2}]}
+        {"id": "night_to_morning", "description": "Charge at night.", "median": 440.37, "low": others[0], "high": 928.25},
+        {"id": ACTION, "description": "Charge at midday.", "median": 1220.96, "low": low, "high": 2670.2},
+        {"id": "midday_to_late_evening", "description": "Sell late.", "median": 705.99, "low": others[1], "high": 1865.94}]}
     forecast_id = store.save_forecast("TEST_PRICE", "2026-10-14 21:45:00", 96, shown)
     return tools.propose_action(forecast_id, ACTION, "a test",
                                 [{"action_id": ACTION, "case": "median", "value": 1220.96}], "test")["proposal_id"]
@@ -215,6 +222,11 @@ def test_the_rule_decides_the_verdict_and_the_model_only_writes_the_note():
     asked = json.loads(client.asked[0]["messages"][1]["content"])
     assert asked["verdict"] == "concern"
     assert asked["proposed"] == {"action_id": ACTION, "median": 1220.96, "low": -29.62, "high": 2670.2}
+    # The other actions, `hold` apart: how many there are, and which of them lose in the low case too.
+    assert asked["others"] == {"count": 2, "lose_money_in_the_low_case": ["midday_to_late_evening"],
+                               "all_of_them": False}
+    assert "actions" not in asked  # no list to pick a "safer" action from: the note recommends nothing
+    assert "Do not recommend" in client.asked[0]["messages"][0]["content"]
 
     sound = proposal_with_low_case(396.19)
     review = agent.review(note_client('{"verdict": "concern", "note": "Earns in all three cases."}'), sound)
@@ -242,7 +254,15 @@ def test_the_verdict_stands_when_the_checkers_model_fails_or_cannot_be_read():
         review = agent.review(client, flagged)
         assert review["verdict"] == "concern"
         assert "-29.62 EUR" in review["note"] and "1,220.96 EUR" in review["note"]  # the rule's own sentence
+        assert "1 of the 2 other actions" in review["note"]
         assert store.get_proposal(flagged)["review"]["note"] == review["note"]
+
+
+def test_the_rules_own_note_says_when_the_flag_is_about_the_day():
+    thin = proposal_with_low_case(-29.62, others=(-0.83, -1.89))
+    note = agent.review(note_client("not json"), thin)["note"]
+    assert "2 of the 2 other actions" in note and "about the day" in note
+    assert "about the day" not in agent.review(note_client("not json"), proposal_with_low_case(-29.62))["note"]
 
 
 def test_a_proposal_whose_forecast_does_not_show_its_action_is_a_concern_without_a_model_call():
@@ -280,6 +300,28 @@ def test_the_servers_tomorrow_follows_the_newest_price_and_no_later_day_is_forec
     assert server.next_delivery_day("TEST_PRICE") == date(2026, 12, 3)
 
 
+# --- which model made the rows ---------------------------------------------------
+
+def test_the_stored_forecast_names_the_model_its_rows_came_from(monkeypatch):
+    # Rows loaded from a laptop's Timestral carry a name of their own. The forecast the planner is shown must
+    # carry that name, not the name of the model this ClickHouse would have called.
+    monkeypatch.setattr(price_forecast, "DATABASE", clickhouse.DB)
+    for statement in (price_forecast.SQL / "forecast_steps.sql").read_text().split(";"):
+        if statement.strip():
+            clickhouse.run(statement)
+    asof = price_forecast.asof_for(DAY)
+    assert tools.steps_model("PRICE_TEST_MODEL", DAY) == ""  # nothing stored
+    clickhouse.run("INSERT INTO {db:Identifier}.forecast_steps (arm, series, asof, step, ts, median, q10, q90, q01, "
+                   "q99, model) SELECT 'prices_only', 'PRICE_TEST_MODEL', {asof:DateTime('UTC')}, number + 1, "
+                   "{asof:DateTime('UTC')} + (number + 1) * 900, 80, 65, 95, 50, 110, 'timestral-209m-local' "
+                   "FROM numbers(96)", {"asof": f"{asof:%Y-%m-%d %H:%M:%S}"})
+    assert tools.steps_model("PRICE_TEST_MODEL", DAY) == "timestral-209m-local"
+    monkeypatch.setattr(tools, "last_reading",
+                        lambda series, asof=None: {"ts": f"{asof:%Y-%m-%d %H:%M:%S}", "value": 80.0})
+    answer = tools.get_forecast("PRICE_TEST_MODEL", DAY)
+    assert store.get_forecast(answer["forecast_id"])["model"] == "timestral-209m-local"
+
+
 # --- the real prices ------------------------------------------------------------
 
 def test_get_forecast_on_the_real_prices_is_stored_and_citable(monkeypatch):
@@ -288,8 +330,14 @@ def test_get_forecast_on_the_real_prices_is_stored_and_citable(monkeypatch):
               and clickhouse.rows("SELECT 1 FROM hack.points WHERE series = 'PRICE_DE_LU' LIMIT 1"))
     if not loaded:
         pytest.skip("PRICE_DE_LU is not loaded: run scripts/load_prices.py")
-    monkeypatch.setattr(price_forecast, "DATABASE", clickhouse.DB)  # the forecast it makes stays out of `hack`
+    if clickhouse.rows("SELECT 1 FROM system.functions WHERE name = 'aiForecastMultivariate'"):
+        monkeypatch.setattr(price_forecast, "DATABASE", clickhouse.DB)  # the forecast it makes stays out of `hack`
+    elif not (clickhouse.rows("SELECT 1 FROM system.tables WHERE database = 'hack' AND name = 'forecast_steps'")
+              and tools.steps_model("PRICE_DE_LU", DAY)):
+        pytest.skip("this ClickHouse has no aiForecast and no stored forecast for the day: it cannot show one")
+    # else: a ClickHouse that cannot forecast, with the day's forecast loaded into it. It is read, not made.
     answer = tools.get_forecast("PRICE_DE_LU", DAY)
+    assert store.get_forecast(answer["forecast_id"])["model"] == tools.steps_model("PRICE_DE_LU", DAY) != ""
     assert [action["id"] for action in answer["actions"]] == [action["id"] for action in MODEL["action"]]
     assert len(store.get_forecast(answer["forecast_id"])["shown"]["steps"]) == 96
     cited = [{"action_id": action["id"], "case": "low", "value": action["low"]} for action in answer["actions"]]

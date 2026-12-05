@@ -125,7 +125,8 @@ What is not an agent:
 7. **Langfuse has the trace** of the run: the roles `proposer` and `risk-checker` under the root `agent-run`,
    each generation with its tokens and its cost from `config/prices.toml`, what the proposed action is forecast
    to earn as the scores `forecast_eur` (median case) and `low_case_eur`, and the decision as the score
-   `human_decision`. Stored forecasts name the model that made them (`forecasts.model`).
+   `human_decision`. Stored forecasts name the model that made them (`forecasts.model`): the name is read from the forecast's rows,
+   so one made on a laptop and loaded into a ClickHouse without `aiForecast` says `timestral-209m-local`.
 
 A model reaches the tools in one of two ways, and both end in the same three functions in `hack/tools.py`:
 

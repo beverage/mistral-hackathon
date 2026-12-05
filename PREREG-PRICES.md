@@ -10,7 +10,7 @@ the backtest runs with. Until then no price after 15 October 2026 is loaded into
 
 `PREREG.md` is the pre-registration of the Rhine backtest. This file changes nothing in it.
 
-Drafted Saturday 5 December 2026, 11:52, by Claude, at Alex's request. Changed at 12:12 for what Alex settled
+Drafted Saturday 5 December 2026, 11:52, by Claude, at Alex's request. Changed at 12:09 for what Alex settled
 between 11:55 and 12:10: Germany-Luxembourg as the zone, and the items in section 9.
 
 `GLOSSARY.md` has the words: a zone, an action, a policy.

@@ -92,6 +92,20 @@ def test_every_action_is_listed_with_three_cases_and_the_proposed_one_is_marked(
     assert lines[ACTION].split()[-3:] == [card.euros(best[case]) for case in ("low", "median", "high")]
     assert lines[battery.HOLD].split()[-3:] == ["€0", "€0", "€0"]
 
+    # and when each one charges and sells, on the battery's clock
+    assert lines[ACTION].split()[2:4] == ["13:00-15:00", "19:00-21:00"]
+    assert lines["night_to_morning"].split()[1:3] == ["03:00-05:00", "08:00-10:00"]
+    assert lines["midday_to_late_evening"].split()[1:3] == ["13:00-15:00", "21:00-23:00"]
+    assert ":" not in lines[battery.HOLD]  # hold has no window
+    header = next(line for line in printed.splitlines() if line.split()[:1] == ["ACTION"])
+    assert header.split() == ["ACTION", "CHARGE", "SELL", "LOW", "MEDIAN", "HIGH"]
+    assert header.index("CHARGE") == lines[ACTION].index("13:00-15:00")  # the times sit under their headings
+    assert header.index("SELL") == lines[ACTION].index("19:00-21:00")
+
+
+def test_a_window_is_written_from_when_it_opens_to_when_it_closes():
+    assert card.clock(MODEL, "13:00") == "13:00-15:00" and card.clock(MODEL, "22:00") == "22:00-00:00"
+
 
 def test_a_loss_shows_its_sign():
     assert card.euros(-309.6) == "-€310" and card.euros(1661.4) == "€1,661" and card.euros(-0.2) == "€0"

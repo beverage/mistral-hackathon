@@ -103,6 +103,29 @@ def values(model: dict, day: date, prices) -> dict[str, float]:
     return {action["id"]: value(model, action["id"], day, known) for action in model["action"]}
 
 
+def forecast_values(model: dict, day: date, steps: list[dict]) -> dict[str, dict[str, float]]:
+    """Action id -> {"median", "low", "high"} in euros, in file order.
+    median: value() on the medians. low: the charge window priced at q90 and the discharge window at q10.
+    high: the other way round. hold is 0 in all three.
+
+    `steps` are forecast rows with "ts" (a UTC datetime, or its text as fetch_forecast returns it), "median",
+    "q10" and "q90". Raises MissingPrice when a quarter-hour of a window has no row."""
+    when = [step["ts"] if isinstance(step["ts"], datetime) else datetime.fromisoformat(step["ts"]) for step in steps]
+    case = {key: _by_time(zip(when, (step[key] for step in steps))) for key in ("median", "q10", "q90")}
+    battery, out = model["battery"], {}
+    for action in model["action"]:
+        if action["id"] == HOLD:
+            out[HOLD] = {"median": 0.0, "low": 0.0, "high": 0.0}
+            continue
+        charge, discharge = (window(day, action[key], battery) for key in ("charge", "discharge"))
+        total = {(side, key): sum(_price(case[key], at) for at in hours)
+                 for side, hours in (("charge", charge), ("discharge", discharge)) for key in case}
+        out[action["id"]] = {"median": _euros(battery, total["charge", "median"], total["discharge", "median"]),
+                             "low": _euros(battery, total["charge", "q90"], total["discharge", "q10"]),
+                             "high": _euros(battery, total["charge", "q10"], total["discharge", "q90"])}
+    return out
+
+
 def best_action(model: dict, day: date, prices) -> tuple[str, float]:
     """Hindsight over the fixed list: the action that earned most on `day`, and its euros."""
     worth = values(model, day, prices)

@@ -9,7 +9,7 @@ energy_mwh = 10.0             # Decided by Alex, 5 December 2026. Read here as t
 power_mw = 5.0                # ASSUMPTION, not confirmed by Alex: two hours to fill or to empty.
 round_trip_efficiency = 0.90  # ASSUMPTION, not confirmed by Alex: the team's plan says 90%. 10 MWh bought, 9 sold.
 cycles_per_day = 1            # ASSUMPTION, not confirmed by Alex: at most one full cycle a day.
-zone = "Europe/Paris"         # The clock the windows below are read on.
+zone = "Europe/Berlin"        # The clock the windows below are read on: the same as Paris all year.
 
 # The actions. Same shape as the entries in config/actions.toml: an id and a description, so the gate can take
 # them as they are. `charge` and `discharge` are the local times at which the two windows open. Each window
@@ -23,7 +23,12 @@ zone = "Europe/Paris"         # The clock the windows below are read on.
 #
 # With the battery above, the best of the list earned 93.7% of what the best free plan earned on those 380 days
 # (hack/battery.py: best_action against best_free_plan). That is measured on the days the list was chosen on,
-# so it is not a result. Not done: a choice on German prices, and windows that open on the half hour.
+# so it is not a result.
+#
+# The check on German prices (PREREG-PRICES.md, 9): on PRICE_DE_LU from 1 October 2025 to 15 October 2026,
+# 380 days, the same list reaches 89.0% of the best free plan (hack.backtest_prices). Four hourly pairs chosen
+# greedily on those German days would reach 92.9%, measured on the days they would be chosen on. The list is
+# kept as it is, and frozen from here. Not done: windows that open on the half hour.
 #
 # Rules hack/battery.py holds the list to:
 #   - `hold` comes first, so that it wins a tie: on a day when nothing earns, the answer is to do nothing.
@@ -40,22 +45,22 @@ description = "Do nothing today: no charge and no discharge."
 id = "night_to_morning"
 charge = "03:00"
 discharge = "08:00"
-description = "Charge from 03:00 to 05:00 and sell from 08:00 to 10:00, Paris time."
+description = "Charge from 03:00 to 05:00 and sell from 08:00 to 10:00, Berlin time."
 
 [[action]]
 id = "night_to_evening"
 charge = "03:00"
 discharge = "18:00"
-description = "Charge from 03:00 to 05:00 and sell from 18:00 to 20:00, Paris time."
+description = "Charge from 03:00 to 05:00 and sell from 18:00 to 20:00, Berlin time."
 
 [[action]]
 id = "midday_to_evening"
 charge = "13:00"
 discharge = "19:00"
-description = "Charge from 13:00 to 15:00 and sell from 19:00 to 21:00, Paris time."
+description = "Charge from 13:00 to 15:00 and sell from 19:00 to 21:00, Berlin time."
 
 [[action]]
 id = "midday_to_late_evening"
 charge = "13:00"
 discharge = "21:00"
-description = "Charge from 13:00 to 15:00 and sell from 21:00 to 23:00, Paris time."
+description = "Charge from 13:00 to 15:00 and sell from 21:00 to 23:00, Berlin time."

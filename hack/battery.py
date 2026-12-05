@@ -1,7 +1,7 @@
 """The battery: what a day's charge and discharge earns on that day's prices. Pure functions, no database.
 
 config/battery.toml states the battery and a fixed list of actions: `hold`, and pairs of a charge window and a
-later discharge window on the Paris clock. For one local day and its prices:
+later discharge window on the clock the file names (Berlin). For one local day and its prices:
 
   value()           what one action earned, in euros
   best_action()     the action of the list that earned most, in hindsight

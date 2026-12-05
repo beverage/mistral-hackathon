@@ -943,7 +943,6 @@ same quarter-hour yesterday and 53.6 for a week before). Its q10-q90 band holds 
 - The full development year, run at 13:45 (`--days 337`, 3 min 26 s, every forecast stored): MAE 21.2 against
   31.1 and 38.2, both "beats"; q10-q90 holds 77.2%. The last 60 days are the hardest of the year. France is cut.
 
-
 ## The chat in our look (Saturday 5 December 2026, 13:28 to 13:43)
 
 Vertical 3's step 9, `compose/librechat-brand/`. It was tried in a throwaway LibreChat on a port and a database

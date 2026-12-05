@@ -17,4 +17,24 @@ PRICE_DE_LU, delivery days 2025-10-01 to 2026-10-15: 380 days. Euros, one cycle 
 Achievable gain (hindsight minus naive): 62,675.27 EUR.
 Share of the ceiling the list reaches: 89.0%.
 
-Forecast only, 2026-08-17 to 2026-10-15: not run, no forecast service (URLError).
+Forecast only: no forecast service, so Timestral-209M run on this laptop (scripts/local_timestral.py), same weights and context, not the stored forecasts.
+PRICE_DE_LU, delivery days 2025-11-13 to 2026-10-15: 337 days. Euros, one cycle a day at most.
+
+| Action taken every day | Euros | Days it was hindsight's choice |
+| --- | ---: | ---: |
+| hold | 0.00 | 0 |
+| night_to_morning | -3,555.47 | 45 |
+| night_to_evening | 107,282.08 | 64 |
+| midday_to_evening (naive) | 325,508.49 | 168 |
+| midday_to_late_evening | 267,214.84 | 60 |
+
+| Policy | Euros |
+| --- | ---: |
+| Naive: midday_to_evening every day | 325,508.49 |
+| Forecast only: highest median of Timestral's forecast | 365,541.99 |
+| Perfect hindsight over the list | 376,972.72 |
+| Ceiling: best free pair of blocks (not a policy) | 419,838.79 |
+
+Achievable gain (hindsight minus naive): 51,464.23 EUR.
+Captured by forecast only (forecast only minus naive): 40,033.50 EUR, 77.8% of the achievable gain.
+Share of the ceiling the list reaches: 89.8%.

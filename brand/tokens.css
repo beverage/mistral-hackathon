@@ -1,14 +1,14 @@
 :root {
-  --brand-bg: #0d0e10;
-  --brand-surface: #17191c;
-  --brand-text: #f0ede6;
-  --brand-muted: #8a8f96;
-  --brand-border: #2c2f34;
-  --brand-accent: #2fb7a4;
-  --brand-band: rgba(47, 183, 164, 0.18);
-  --brand-good: #6fb59a;
-  --brand-warn: #ee8a3a;
-  --brand-bad: #e5483a;
-  --brand-font: "Inter", system-ui, sans-serif;
+  --brand-bg: #04090c;
+  --brand-surface: #091015;
+  --brand-text: #ebeff2;
+  --brand-muted: #89949a;
+  --brand-border: #20282c;
+  --brand-accent: #bcf053;
+  --brand-band: rgba(134, 163, 179, 0.2);
+  --brand-good: #70ccae;
+  --brand-warn: #f4a34b;
+  --brand-bad: #ef6661;
+  --brand-font: "Geologica", system-ui, sans-serif;
   --brand-radius: 4px;
 }

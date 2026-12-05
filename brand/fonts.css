@@ -1,7 +1,8 @@
-/* The brand's one family, served from this folder: nothing is loaded from a CDN. Link it beside tokens.css. */
+/* The brand's one family, served from this folder: nothing is loaded from a CDN. Link it beside tokens.css.
+   Geologica's SHRP axis sharpens its corners: headings set "SHRP" 100, body text "SHRP" 0. */
 @font-face {
-  font-family: "Inter";
-  src: url("fonts/Inter-Variable.ttf") format("truetype");
+  font-family: "Geologica";
+  src: url("fonts/Geologica-Variable.ttf") format("truetype");
   font-weight: 100 900;
   font-display: block;
 }

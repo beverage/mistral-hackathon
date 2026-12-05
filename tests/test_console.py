@@ -148,7 +148,7 @@ def test_the_page_is_served_with_the_brand_beside_it(client):
     assert page.status_code == 200
     assert "/brand/tokens.css" in page.text
     assert client.get("/brand/tokens.css").status_code == 200, "the console serves brand/ at /brand/"
-    assert client.get("/brand/fonts/Inter-Variable.ttf").status_code == 200, "the font, with the network off"
+    assert client.get("/brand/fonts/Geologica-Variable.ttf").status_code == 200, "the font, with the network off"
 
 
 def test_the_console_declares_no_brand_variable_and_writes_no_colour():

@@ -26,8 +26,9 @@ Seams 3 and 4 in `README.md`: the shape of what is stored with a proposal, and t
 ## Files
 
 Yours: `hack/agent.py`, `hack/tools.py`, `hack/catalogue.py`, `hack/store.py`, `hack/tracing.py`,
-`hack/server.py`, `sql/proposals.sql`, `config/actions.toml`, `config/librechat.yaml`, `tests/test_gate.py` and a
-new `tests/test_loop_prices.py`. Not yours: `hack/battery.py`, `config/battery.toml`, `hack/price_forecast.py`,
+`hack/server.py`, `sql/proposals.sql`, `config/actions.toml`, `config/librechat.yaml`, `tests/test_gate.py`, a
+new `tests/test_loop_prices.py`, and for the stretch steps `compose/stack.override.yml` and a new
+`compose/librechat-brand/`. Not yours: `brand/`, `hack/battery.py`, `config/battery.toml`, `hack/price_forecast.py`,
 `hack/console.py`, `hack/decide.py` beyond what `show()` needs to print the new figures.
 
 ## Steps
@@ -57,6 +58,25 @@ new `tests/test_loop_prices.py`. Not yours: `hack/battery.py`, `config/battery.t
 7. **After the decision.** `tracing.record_decision` already attaches the person's decision to the trace. Once a
    day's prices are known, add the score `realised_eur` (what the action earned) to its trace.
 
+## Stretch: the chat looks like the console
+
+After step 5, and only when the console's first page is on `main`. Cut first if we are behind. LibreChat here is
+v0.8.7, pulled as `librechat:latest`; its whole theme is CSS variables (`--surface-*`, `--text-*`, `--border-*`, a
+gray scale, the font Inter) in a static build under `/app/client/dist`.
+
+8. **The chat in our words**, by configuration alone. `APP_TITLE` and `CUSTOM_FOOTER` in the compose override.
+   In `config/librechat.yaml`: `interface.customWelcome`; one `modelSpecs` entry, "Battery planner", pinned to
+   `mistral-large-4` and the `hack` MCP server; the endpoints we do not use (OpenAI, Anthropic, Google) and the
+   menus nobody needs in the demo taken out. These option names are from memory of LibreChat's documentation:
+   check each against the documentation for this version before relying on it. *Check:* `./scripts/check.sh`;
+   and a person sees our title and one entry in a fresh browser profile, *not run* until someone has.
+9. **The chat in our look.** `compose/librechat-brand/`: a Dockerfile that starts `FROM` the official image
+   pinned by digest, copies `brand/` in, and adds one stylesheet that sets LibreChat's variables from
+   `brand/tokens.css`, for its light and its dark theme alike, with our logo and favicon in place of its own.
+   The compose override builds that image in place of `librechat:latest`. The build context is the repository
+   root, so that it can reach `brand/`. *Check:* `./scripts/check.sh`; a person compares the chat and the console
+   side by side in a fresh browser profile; taking the override's lines out gives the stock chat back.
+
 ## Defaults
 
 - The two tool names stay (`get_forecast`, `propose_action`), so tracing, the MCP server and LibreChat's config
@@ -74,3 +94,10 @@ new `tests/test_loop_prices.py`. Not yours: `hack/battery.py`, `config/battery.t
 - The server's clock: `HACK_ASOF` pins it. Before the held-back prices are loaded, "tomorrow" is 16 October: it
   can be forecast, but there is no price to score it against.
 - `config/` is touched here: run `./scripts/check.sh` as well as the tests.
+- The restyle never edits `vendor/` and never rebuilds LibreChat's client from source. A rebuild from source is
+  Alex's call, and only for something a stylesheet cannot do.
+- Pin the image by digest before step 9: a fresh pull of `latest` in the afternoon would change the build under
+  our stylesheet.
+- LibreChat registers a service worker that can keep serving the old page. Look at a restyle in a fresh browser
+  profile, and run the demo in one.
+- No font or stylesheet from a CDN: the venue's network must not be able to change how the demo looks.

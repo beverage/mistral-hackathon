@@ -16,9 +16,10 @@ is done, so that an owner's agent can start without asking. One page each, same 
 
 Written Saturday 5 December 2026, 12:17, by Claude at Alex's request, from the code on `main` at `d2f8dd4`. Where a
 page says **default**, nobody decided it: it is the choice that lets work start, and the owner may change it. A
-change to a seam below is not the owner's alone: tell vertical 3 first.
+change to a seam below is not the owner's alone: tell vertical 3 first. Seam 6 and the chat's stretch steps were
+added at 12:33, on Alex's word.
 
-## The five seams
+## The seams
 
 Every vertical codes against these from the first minute. The names are fixed here so that nobody waits.
 
@@ -75,6 +76,25 @@ proposal["review"]   {"reviewer": "risk_checker", "verdict": "agree" | "concern"
 `docs/forecast-prices-held-back.txt` and `docs/backtest-prices-held-back.txt`. A number in the pitch, the README or
 the video is copied from one of these files or it is not said.
 
+**6. The look (vertical 4 gives; 3 and 5 take).** One folder, `brand/`, so that the console, the chat and the deck
+look like one product. `brand/tokens.css` holds these variables on `:root` and nothing else. The names are fixed
+here; the values are Ziad's.
+
+| Variable | For |
+| --- | --- |
+| `--brand-bg`, `--brand-surface` | The page, and what sits on it: cards, panels, the chat's messages |
+| `--brand-text`, `--brand-muted` | Text, and secondary text |
+| `--brand-border` | Lines and outlines |
+| `--brand-accent` | Buttons, links, the median line |
+| `--brand-band` | The q10 to q90 band |
+| `--brand-good`, `--brand-warn`, `--brand-bad` | Earns, flagged, loses |
+| `--brand-font` | One family, whose files are in `brand/fonts/` |
+| `--brand-radius` | Corners |
+
+Beside it: `brand/logo.svg`, and the font as files in `brand/fonts/`, under a licence that lets us keep them in
+the repository. One theme, light or dark, not both. The console uses the file as it is, the chat's stylesheet
+sets LibreChat's own variables from it, and the deck copies its values.
+
 ## Who waits for whom
 
 | Vertical | Can start now | Waits for | Uses until then |
@@ -84,6 +104,8 @@ the video is copied from one of these files or it is not said.
 | 3 | Steps 1 and 2 | Vertical 2's `forecast_values` | A fake with the signature above, in the tests |
 | 4 | Everything | Vertical 3's first real proposal | A made-up one, written with seam 3's shape in a database of its own |
 | 5 | Everything | The tables of seam 5 | Placeholders marked `TODO`, never a guessed number |
+
+The chat's restyle (vertical 3's stretch steps) and the deck's look wait for `brand/` to be on `main`.
 
 ## The order of the day
 

@@ -44,10 +44,11 @@ in `docs/prep-log.md`: say so when asked what was brought.
 **Changes go through pull requests now**, as rule 2 says. The direct pushes to `main` that Alex allowed "until
 Saturday" (4 Dec, 16:58) are over.
 
-**The idea is Track 3, the plant room** (Alex, 5 Dec, 10:40): the hosts' Texas grid data, load, solar and wind
-by zone, a forecast per zone and one action proposed from the forecasts. The Rhine at Kaub is the fallback, so
-its loop and its backtest must keep working. `hack/backtest.py` is Kaub's pre-registration in code: the plant
-room's backtest goes in a file of its own, under a pre-registration of its own.
+**The idea is Track 3, the plant room** (Alex, 5 Dec, 10:40): the hosts' Texas grid data, `ercot`, hourly load
+for 8 weather zones from 2004 to 2021, a forecast per zone and one action proposed from the forecasts. The
+resource pack's solar and wind tables are not Texas by zone, and no track has prices. The Rhine at Kaub is the
+fallback, so its loop and its backtest must keep working. `hack/backtest.py` is Kaub's pre-registration in code:
+the plant room's backtest goes in a file of its own, under a pre-registration of its own.
 
 **Cutoffs on the day:** not set yet. Alex writes them on this line.
 

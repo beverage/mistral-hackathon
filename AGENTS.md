@@ -137,6 +137,7 @@ series, no Mistral, no Langfuse. A test that needs the loaded series skips there
 | `tests/` | Run against the real ClickHouse, in a scratch database |
 | `data/` | Gauge readings and the agent's kept answers. `data/history/` and `data/cache/forecast/` are not in git |
 | `docs/` | `architecture.md`, `handback.md`, `timings.md`, `prep-log.md`, `decisions/` |
+| `brand/` | The one look (seam 6): `tokens.css`, the font, the logo, and `preview.html` with the shared elements. Before any page, chart, chat style or slide, read `.claude/skills/brand-ui/SKILL.md`, whatever agent you are |
 | `vendor/` | The two upstream repos, cloned by `scripts/bootstrap.sh`. Not in git, never edited |
 | `PREREG.md` | The backtest's pre-registration. In force |
 
